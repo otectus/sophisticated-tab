@@ -86,18 +86,28 @@ public final class ClientSmoke {
         if (phase == -1) return;
         try {
             if (++ticks > 6000) throw new AssertionError("Smoke timed out in phase " + phase);
-            if (phase == 0 && mc.screen != null && !mc.screen.getClass().getName().equals(waitingScreen)) {
-                waitingScreen = mc.screen.getClass().getName();
+            if (phase == 0 && mc.gui.screen() != null && !mc.gui.screen().getClass().getName().equals(waitingScreen)) {
+                waitingScreen = mc.gui.screen().getClass().getName();
                 LOG.info("Waiting for initial screen: {}", waitingScreen);
-                if (waitingScreen.contains("LoadingError")) {
-                    throw new AssertionError("NeoForge reported a loading error screen: " + waitingScreen);
-                }
             }
-            if (cooldown-- > 0 || mc.getOverlay() != null) return;
+            if (cooldown-- > 0 || mc.gui.overlay() != null) return;
             if (phase == 0) {
-                if (mc.screen == null) return;
-                if (!(mc.screen instanceof TitleScreen)
-                        && !mc.screen.getClass().getSimpleName().equals("AccessibilityOnboardingScreen")) return;
+                if (mc.gui.screen() == null) return;
+                if (mc.gui.screen().getClass().getName().contains("LoadingError")) {
+                    var errField = mc.gui.screen().getClass().getDeclaredField("modLoadErrors");
+                    errField.setAccessible(true);
+                    var errs = (List<?>) errField.get(mc.gui.screen());
+                    if (!errs.isEmpty()) {
+                        throw new AssertionError("NeoForge reported fatal modLoadErrors (" + errs.size() + ")");
+                    }
+                    var nextField = mc.gui.screen().getClass().getDeclaredField("nextScreenTask");
+                    nextField.setAccessible(true);
+                    LOG.info("Proceeding past third-party deprecation warning screen (0 modLoadErrors)");
+                    ((Runnable) nextField.get(mc.gui.screen())).run();
+                    return;
+                }
+                if (!(mc.gui.screen() instanceof TitleScreen)
+                        && !mc.gui.screen().getClass().getSimpleName().equals("AccessibilityOnboardingScreen")) return;
                 mc.options.pauseOnLostFocus = false;
                 if (!Boolean.getBoolean("sophisticatedtab.keepExistingPrefs")) {
                     BackpackTabPreferences.repository().load(PreferenceState.EMPTY, false);
@@ -128,15 +138,15 @@ public final class ClientSmoke {
             if (phase >= 1 && phase < 31 && mc.getWindow().getHeight() < 580 && mc.options.guiScale().get() != 1) {
                 mc.options.guiScale().set(1);
                 mc.resizeGui();
-                if (mc.screen != null) {
-                    dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsRowRefresher.rebuildScreenInPlace(mc.screen);
+                if (mc.gui.screen() != null) {
+                    dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsRowRefresher.rebuildScreenInPlace(mc.gui.screen());
                 }
             }
 
             switch (phase) {
                 case 1 -> {
                     onServer(() -> clearAllBags(serverPlayer()));
-                    mc.setScreen(new InventoryScreen(mc.player));
+                    mc.gui.setScreen(new InventoryScreen(mc.player));
                     next(15);
                 }
                 case 2 -> {
@@ -158,11 +168,11 @@ public final class ClientSmoke {
                 case 3 -> {
                     BackpackCatalogService.invalidate();
                     var one = BackpackDiscovery.scan(mc.player).entries();
-                    if ((one.size() != 1 || countBackpackButtons(mc.screen) != 1)
+                    if ((one.size() != 1 || countBackpackButtons(mc.gui.screen()) != 1)
                             && accessoryModLoaded && curiosWaitRetries < 15) {
                         curiosWaitRetries++;
                         LOG.info("Waiting for accessory sync/tag-cache refresh (attempt={}, gameTime={}, entries={}, buttons={})",
-                                curiosWaitRetries, mc.level.getGameTime(), one.size(), countBackpackButtons(mc.screen));
+                                curiosWaitRetries, mc.level.getGameTime(), one.size(), countBackpackButtons(mc.gui.screen()));
                         cooldown = 15;
                         return;
                     }
@@ -207,19 +217,19 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 5 -> {
-                    require(mc.screen instanceof BackpackScreen, "first of two identical bags opens");
+                    require(mc.gui.screen() instanceof BackpackScreen, "first of two identical bags opens");
                     openMenu = mc.player.containerMenu.containerId;
                     openTab(mc.player, 1);
                     next(15);
                 }
                 case 6 -> {
-                    require(mc.screen instanceof BackpackScreen && mc.player.containerMenu.containerId != openMenu,
+                    require(mc.gui.screen() instanceof BackpackScreen && mc.player.containerMenu.containerId != openMenu,
                             "second identical bag opens its own distinct container");
                     BackpackOpenCoordinator.openInventoryFromBackpack(mc.player);
                     next(15);
                 }
                 case 7 -> {
-                    require(mc.screen instanceof InventoryScreen, "returned before UUID-less check");
+                    require(mc.gui.screen() instanceof InventoryScreen, "returned before UUID-less check");
                     onServer(() -> {
                         ServerPlayer p = serverPlayer();
                         require(p.containerMenu == p.inventoryMenu, "server returned to inventoryMenu");
@@ -311,12 +321,12 @@ public final class ClientSmoke {
                     KeyBindings.OPEN_SETTINGS.setKey(openKeyProbe);
                     KeyMapping.resetMapping();
                     BackpackTabPreferences.setSettingsTabHidden(true);
-                    mc.setScreen(new InventoryScreen(mc.player));
-                    var openInMenuEvt = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKeyProbe.getValue(), 0, 0));
+                    mc.gui.setScreen(new InventoryScreen(mc.player));
+                    var openInMenuEvt = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(openKeyProbe.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(openInMenuEvt);
-                    require(openInMenuEvt.isCanceled() && mc.screen instanceof BackpackSettingsScreen,
+                    require(openInMenuEvt.isCanceled() && mc.gui.screen() instanceof BackpackSettingsScreen,
                             "OPEN_SETTINGS opens BackpackSettingsScreen live from InventoryScreen");
-                    mc.screen.onClose();
+                    mc.gui.screen().onClose();
                     BackpackTabPreferences.setSettingsTabHidden(false);
                     KeyBindings.OPEN_SETTINGS.setKey(InputConstants.UNKNOWN);
                     KeyMapping.resetMapping();
@@ -373,12 +383,12 @@ public final class ClientSmoke {
                             Optional.of(new UUID(999, 999)), false,
                             ItemStack.EMPTY, Component.literal("Vanished"), 0, StorageLayout.NONE);
                     require(!BackpackOpenCoordinator.openBackpack(stale), "stale open returns false");
-                    require(mc.screen instanceof InventoryScreen, "stale target cancels cleanly");
-                    Screen invBeforeMenu = mc.screen;
+                    require(mc.gui.screen() instanceof InventoryScreen, "stale target cancels cleanly");
+                    Screen invBeforeMenu = mc.gui.screen();
                     BackpackTabContextMenu staleMenu = new BackpackTabContextMenu(invBeforeMenu, stale, 20, 20);
-                    mc.setScreen(staleMenu);
+                    mc.gui.setScreen(staleMenu);
                     ((Button) staleMenu.children().getFirst()).onPress(new KeyEvent(32, 0, 0));
-                    require(mc.screen == invBeforeMenu, "stale context menu open dismisses back to parent");
+                    require(mc.gui.screen() == invBeforeMenu, "stale context menu open dismisses back to parent");
                     assertRow(4);
                     capture("01-inventory");
                     onServer(() -> {
@@ -393,8 +403,8 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 13 -> {
-                    require(mc.screen instanceof BackpackScreen, "backpack payload opens exact container");
-                    require(isTabActive(mc.screen, mc.player, 0), "active UUID highlight");
+                    require(mc.gui.screen() instanceof BackpackScreen, "backpack payload opens exact container");
+                    require(isTabActive(mc.gui.screen(), mc.player, 0), "active UUID highlight");
                     var visible0 = BackpackCatalogService.visible(mc.player).get(0);
                     var expectedMarker0 = expectedMarker(visible0.uuid().orElseThrow());
                     require(mc.player.containerMenu.slots.stream().anyMatch(s -> s.getItem().is(expectedMarker0)),
@@ -410,9 +420,9 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 14 -> {
-                    require(mc.screen instanceof BackpackScreen && mc.player.containerMenu.containerId != openMenu,
+                    require(mc.gui.screen() instanceof BackpackScreen && mc.player.containerMenu.containerId != openMenu,
                             "backpack-to-backpack transition");
-                    require(isTabActive(mc.screen, mc.player, 1), "second UUID active");
+                    require(isTabActive(mc.gui.screen(), mc.player, 1), "second UUID active");
                     var visible1 = BackpackCatalogService.visible(mc.player).get(1);
                     var expectedMarker1 = expectedMarker(visible1.uuid().orElseThrow());
                     require(mc.player.containerMenu.slots.stream().anyMatch(s -> s.getItem().is(expectedMarker1)),
@@ -421,7 +431,7 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 15 -> {
-                    require(mc.screen instanceof InventoryScreen, "return to inventory");
+                    require(mc.gui.screen() instanceof InventoryScreen, "return to inventory");
                     onServer(() -> require(serverPlayer().containerMenu == serverPlayer().inventoryMenu, "server container closed"));
                     exerciseDrag(mc, true);
                     BackpackTabPreferences.resetOrder();
@@ -443,42 +453,42 @@ public final class ClientSmoke {
                     require(BackpackCatalogService.allCarried(mc.player).stream()
                             .anyMatch(e -> e.displayName().getString().equals("Dyed Rename")),
                             "live rename reflected in catalog");
-                    parent = mc.screen;
+                    parent = mc.gui.screen();
                     rightClickFirstTab(parent);
-                    require(mc.screen instanceof BackpackTabContextMenu, "right-click event opens context menu");
+                    require(mc.gui.screen() instanceof BackpackTabContextMenu, "right-click event opens context menu");
                     next(10);
                 }
                 case 17 -> {
                     capture("03-context-menu");
-                    mc.screen.onClose();
-                    require(mc.screen == parent, "context menu dismissal restores parent");
+                    mc.gui.screen().onClose();
+                    require(mc.gui.screen() == parent, "context menu dismissal restores parent");
                     openSettings(mc.player);
                     next(10);
                 }
                 case 18 -> {
-                    require(mc.screen instanceof BackpackSettingsScreen, "settings opens");
+                    require(mc.gui.screen() instanceof BackpackSettingsScreen, "settings opens");
                     assertRow(3);
-                    require(hasSettingsTab(mc.screen), "settings tab visible on settings screen");
-                    for (var child : mc.screen.children()) {
+                    require(hasSettingsTab(mc.gui.screen()), "settings tab visible on settings screen");
+                    for (var child : mc.gui.screen().children()) {
                         if (child instanceof Button button && button.getWidth() > 40) {
                             require(mc.font.width(button.getMessage()) <= button.getWidth() - 6, "settings button label fits");
                         }
                     }
                     capture("04-settings");
                     require(BackpackTabPreferences.setMaxBackpackTabs(2), "maxBackpackTabs updated to 2");
-                    ((BackpackSettingsScreen) mc.screen).rebuildScreenWidgets();
+                    ((BackpackSettingsScreen) mc.gui.screen()).rebuildScreenWidgets();
                     require(BackpackCatalogService.visible(mc.player).size() == 2
                                     && BackpackCatalogService.orderedVisible(mc.player).size() == 3,
                             "maxBackpackTabs caps visible strip while preserving orderedVisible");
                     assertRow(2);
                     require(BackpackTabPreferences.setMaxBackpackTabs(0), "maxBackpackTabs reset to All");
-                    ((BackpackSettingsScreen) mc.screen).rebuildScreenWidgets();
+                    ((BackpackSettingsScreen) mc.gui.screen()).rebuildScreenWidgets();
                     assertRow(3);
-                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
-                    require(mc.screen == parent, "settings escape restores parent");
+                    mc.gui.screen().keyPressed(new KeyEvent(256, 0, 0));
+                    require(mc.gui.screen() == parent, "settings escape restores parent");
                     BackpackTabPreferences.setSettingsTabHidden(true);
                     ModTabsSmokeHelper.ensureMaxTabsPerPageForTest(mc, 0);
-                    require(!hasSettingsTab(mc.screen), "hide gear");
+                    require(!hasSettingsTab(mc.gui.screen()), "hide gear");
                     BackpackTabPreferences.setSettingsTabHidden(false);
                     BackpackTabPreferences.resetOrder();
                     BackpackTabPreferences.setHidden(carried.get(1).uuid().orElseThrow(), false);
@@ -486,33 +496,33 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 19 -> {
-                    require(mc.screen instanceof BackpackScreen, "backpack opens before settings transition");
+                    require(mc.gui.screen() instanceof BackpackScreen, "backpack opens before settings transition");
                     openSettings(mc.player);
                     next(10);
                 }
                 case 20 -> {
-                    require(mc.screen instanceof BackpackSettingsScreen, "settings opens from backpack");
+                    require(mc.gui.screen() instanceof BackpackSettingsScreen, "settings opens from backpack");
                     assertRow(4);
-                    require(hasSettingsTab(mc.screen), "settings tab visible when opened from backpack");
+                    require(hasSettingsTab(mc.gui.screen()), "settings tab visible when opened from backpack");
                     onServer(() -> require(serverPlayer().containerMenu == serverPlayer().inventoryMenu,
                             "backpack server container closed before settings"));
-                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
+                    mc.gui.screen().keyPressed(new KeyEvent(256, 0, 0));
                     next(15);
                 }
                 case 21 -> {
-                    require(mc.screen instanceof BackpackScreen, "escaping settings opened from backpack reopens backpack");
+                    require(mc.gui.screen() instanceof BackpackScreen, "escaping settings opened from backpack reopens backpack");
                     openSettings(mc.player);
                     onServer(() -> clearAllBags(serverPlayer()));
                     next(15);
                 }
                 case 22 -> {
-                    require(mc.screen instanceof BackpackSettingsScreen, "settings open before vanished-return escape");
-                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
-                    require(mc.screen instanceof InventoryScreen, "vanished returnBackpack escapes to InventoryScreen");
+                    require(mc.gui.screen() instanceof BackpackSettingsScreen, "settings open before vanished-return escape");
+                    mc.gui.screen().keyPressed(new KeyEvent(256, 0, 0));
+                    require(mc.gui.screen() instanceof InventoryScreen, "vanished returnBackpack escapes to InventoryScreen");
                     var dummyContainer = new DummyContainerScreen(mc.player.getInventory());
-                    mc.setScreen(new BackpackSettingsScreen(dummyContainer));
-                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
-                    require(mc.screen instanceof InventoryScreen, "non-inventory container parent escapes to InventoryScreen");
+                    mc.gui.setScreen(new BackpackSettingsScreen(dummyContainer));
+                    mc.gui.screen().keyPressed(new KeyEvent(256, 0, 0));
+                    require(mc.gui.screen() instanceof InventoryScreen, "non-inventory container parent escapes to InventoryScreen");
                     onServer(() -> {
                         ServerPlayer p = serverPlayer();
                         clearAllBags(p);
@@ -527,18 +537,18 @@ public final class ClientSmoke {
                     BackpackCatalogService.invalidate();
                     require(BackpackCatalogService.visible(mc.player).size() == 10, "10 carried bags discovered");
                     ModTabsSmokeHelper.ensureMaxTabsPerPageForTest(mc, 8);
-                    mc.setScreen(new InventoryScreen(mc.player));
+                    mc.gui.setScreen(new InventoryScreen(mc.player));
                     next(15);
                 }
                 case 24 -> {
-                    int page1Buttons = countBackpackButtons(mc.screen);
+                    int page1Buttons = countBackpackButtons(mc.gui.screen());
                     require(page1Buttons > 0 && page1Buttons <= 8, "page 1 bounded cleanly (" + page1Buttons + ")");
-                    require(hasNextPageButton(mc.screen), "pagination next button visible for >8 bags");
-                    nextPage(mc.screen);
+                    require(hasNextPageButton(mc.gui.screen()), "pagination next button visible for >8 bags");
+                    nextPage(mc.gui.screen());
                     next(10);
                 }
                 case 25 -> {
-                    int page2Buttons = countBackpackButtons(mc.screen);
+                    int page2Buttons = countBackpackButtons(mc.gui.screen());
                     require(page2Buttons >= 2 && page2Buttons <= 8, "page 2 shows remaining backpacks (" + page2Buttons + ")");
                     capture("05-ten-bags-page2");
                     exerciseDrag(mc, false);
@@ -546,8 +556,8 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 26 -> {
-                    require(mc.screen instanceof BackpackScreen, "Mod Tabs page-2 left-click opens backpack");
-                    require(ModTabsSmokeHelper.firstVisibleBackpackIndex(mc.screen) > 0,
+                    require(mc.gui.screen() instanceof BackpackScreen, "Mod Tabs page-2 left-click opens backpack");
+                    require(ModTabsSmokeHelper.firstVisibleBackpackIndex(mc.gui.screen()) > 0,
                             "Mod Tabs page-2 left-click preserves page offset on opened BackpackScreen");
                     BackpackOpenCoordinator.openInventoryFromBackpack(mc.player);
                     onServer(() -> {
@@ -559,29 +569,29 @@ public final class ClientSmoke {
                         p.inventoryMenu.broadcastChanges();
                     });
                     registerSecondaryScreen(RegisteredScreen.class);
-                    mc.setScreen(new RegisteredScreen());
+                    mc.gui.setScreen(new RegisteredScreen());
                     next(15);
                 }
                 case 27 -> {
                     assertRow(4);
-                    require(hasSettingsTab(mc.screen), "tabs attach to additional host screens");
-                    mc.setScreen(new UnregisteredScreen());
-                    require(!hasAnyTabButton(mc.screen), "unregistered screens unaffected");
+                    require(hasSettingsTab(mc.gui.screen()), "tabs attach to additional host screens");
+                    mc.gui.setScreen(new UnregisteredScreen());
+                    require(!hasAnyTabButton(mc.gui.screen()), "unregistered screens unaffected");
                     var toggleKey = InputConstants.Type.KEYSYM.getOrCreate(79);
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
                     KeyBindings.TOGGLE_SETTINGS_TAB.setKey(toggleKey);
                     KeyBindings.OPEN_SETTINGS.setKey(openKey);
                     KeyMapping.resetMapping();
-                    var ignoredKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
+                    var ignoredKey = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(ignoredKey);
                     require(!ignoredKey.isCanceled() && !BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle keybind ignored on non-container screen");
-                    mc.setScreen(new InventoryScreen(mc.player));
-                    var hideKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
+                    mc.gui.setScreen(new InventoryScreen(mc.player));
+                    var hideKey = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(hideKey);
                     require(hideKey.isCanceled() && BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle settings keybind hides gear live on InventoryScreen");
-                    var showKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
+                    var showKey = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(showKey);
                     require(showKey.isCanceled() && !BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle settings keybind restores gear live on InventoryScreen");
@@ -589,13 +599,13 @@ public final class ClientSmoke {
                     next(15);
                 }
                 case 28 -> {
-                    require(mc.screen instanceof BackpackScreen, "backpack open before OPEN_SETTINGS in-screen check");
+                    require(mc.gui.screen() instanceof BackpackScreen, "backpack open before OPEN_SETTINGS in-screen check");
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
                     KeyBindings.OPEN_SETTINGS.setKey(openKey);
                     KeyMapping.resetMapping();
-                    var openFromBag = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKey.getValue(), 0, 0));
+                    var openFromBag = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(openKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(openFromBag);
-                    require(openFromBag.isCanceled() && mc.screen instanceof BackpackSettingsScreen,
+                    require(openFromBag.isCanceled() && mc.gui.screen() instanceof BackpackSettingsScreen,
                             "OPEN_SETTINGS opens BackpackSettingsScreen live from BackpackScreen");
                     next(10);
                 }
@@ -603,19 +613,19 @@ public final class ClientSmoke {
                     onServer(() -> require(serverPlayer().containerMenu == serverPlayer().inventoryMenu,
                             "OPEN_SETTINGS closed server BackpackContainer cleanly"));
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
-                    var closeSettingsViaKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKey.getValue(), 0, 0));
+                    var closeSettingsViaKey = new ScreenEvent.KeyPressed.Pre(mc.gui.screen(), new KeyEvent(openKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(closeSettingsViaKey);
                     next(15);
                 }
                 case 30 -> {
-                    require(mc.screen instanceof BackpackScreen,
+                    require(mc.gui.screen() instanceof BackpackScreen,
                             "pressing OPEN_SETTINGS again inside Settings reopens return BackpackScreen");
                     BackpackOpenCoordinator.openInventoryFromBackpack(mc.player);
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
-                    mc.setScreen(null);
+                    mc.gui.setScreen(null);
                     KeyMapping.click(openKey);
                     KeyBindings.pollKeys();
-                    require(mc.screen instanceof BackpackSettingsScreen, "open settings keybind from gameplay");
+                    require(mc.gui.screen() instanceof BackpackSettingsScreen, "open settings keybind from gameplay");
                     mc.options.guiScale().set(mc.getWindow().getHeight() < 580 ? 2 : 4);
                     mc.resizeGui();
                     next(10);
@@ -649,7 +659,7 @@ public final class ClientSmoke {
                     p.getInventory().setItem(0, backpack("backpack", 1, "Dormant Pack"));
                     p.inventoryMenu.broadcastChanges();
                 });
-                mc.setScreen(new InventoryScreen(mc.player));
+                mc.gui.setScreen(new InventoryScreen(mc.player));
                 next(15);
             }
             case 2 -> {
@@ -783,7 +793,7 @@ public final class ClientSmoke {
     }
 
     private static void assertRow(int backpacks) {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         require(countBackpackButtons(screen) == backpacks, "per-backpack buttons: " + backpacks);
         require(!hasNativeDuplicate(screen), "native duplicate suppressed");
     }
@@ -859,7 +869,7 @@ public final class ClientSmoke {
         Minecraft mc = Minecraft.getInstance();
         Path dir = mc.gameDirectory.toPath().resolve("screenshots");
         Files.createDirectories(dir);
-        Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> {
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
                 image.writeToFile(dir.resolve(name + ".png"));
             } catch (Exception e) {

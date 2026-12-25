@@ -1,42 +1,22 @@
-# Sophisticated Tab 0.8.5 — NeoForge 26.1.2 (Java 25)
+# Sophisticated Tab 0.8.5 — NeoForge 26.2 (Java 25, Staged Release)
 
-Adds per-backpack navigation tabs for **Sophisticated Backpacks** to **[Mod Tabs (Forked)](https://www.curseforge.com/minecraft/mc-mods/mod-tabs-forked)** on Minecraft `26.1.2` (NeoForge, Java 25), showing each carried backpack's live `ItemStack` icon, active highlight, and one-click access to that exact physical bag or Ender-linked carrier.
+> **Publication Gate:** As of December 25, 2026, no public `26.2` tab-host release has been published yet on CurseForge or Modrinth. This target has been built and verified against an isolated LGPL-2.1 `26.2` port of **[Mod Tabs (Forked)](https://github.com/otectus/mod-tabs)** (`modtabs-26.2-0.3.0.jar`). **Publish `modtabs-26.2-0.3.0.jar` to CurseForge project `1593940` first, set `modtabs_curse_file=<published_file_id>` in `gradle.properties`, and re-run `./gradlew build` before publishing `sophisticatedtab-26.2-0.8.5.jar` or advertising 26.2 on CurseForge.**
 
-## Highlights in 26.1.2-0.8.5
+## Verified 26.2 Stack
 
-- **Modernized `0.8.5` parity on Java 25 & Mod Tabs (Forked) `0.2.0`+.** Upgrades the initial `26.1.2-0.6.0` port to the shared `0.8.5` client architecture (`BackpackAliasDeduplicator`, `LinkedStorageAccess`, `StorageLayoutMath`, `BackpackTargetResolver`, `BackpackOpenCoordinator`, `HostSelector`, `GuiTheme`, and schema-v3 `tab_preferences.json`).
-- **One physical backpack, one tab.** Deduplicates bridged accessory views of one physical bag without mutating unopened DataComponents, while preserving separate tabs for distinct identical bags, multiple `*` unopened bags, and Ender-linked shared-storage carriers (propagating shared primary-carrier capacity across linked endpoints).
-- **Textured Settings GUI, persistent top tabs & recovery paths.** Standalone 9-slice `BackpackSettingsScreen` and stratum-layered `AbstractTabContextMenu` (`GuiGraphicsExtractor` + `settings_screen.png` and resource-pack-layerable `gui/theme.json`), `▲`/`▼` reorder controls (`Shift`-click jumps to start/end), `Max Tabs` (`All` or `1`–`36`), `Settings Tab: Shown/Hidden`, **Mods → Sophisticated Tab → Config** button recovery, and live in-screen `Open Tab Settings` / `Show/Hide Settings Tab` keybinds.
-- **In-place 26.1.2 screen refresh & optional-host dormant mode.** `ModTabsRowRefresher` rebuilds open screen widgets via `Screen#rebuildWidgets()` without stacking duplicate widgets or invoking `Screen#removed()`, and `modtabs` is optional at load time so missing-host setups remain safely dormant with a one-time chat reminder.
-
-## Requirements
-
-| Component | Mod ID | Minimum floor | Pinned build/test version | Side |
+| Component | Mod ID | Minimum floor | Verified build/test version | Side |
 | --- | --- | --- | --- | --- |
-| Minecraft | `minecraft` | `26.1.2` (`[26.1.2,26.2)`) | `26.1.2` | Client & Server |
-| Java | — | **Java 25** (full JDK for builds) | Eclipse Adoptium `25` | Client & Server |
-| NeoForge | `neoforge` | `26.1.2.76` (`[26.1.2.76,26.2.0)`) | `26.1.2.130` | Client & Server |
-| Sophisticated Backpacks | `sophisticatedbackpacks` | `3.26.29` | `26.1.2-3.26.29.2300` (`JqsmnYth`) | Client & Server |
-| Sophisticated Core | `sophisticatedcore` | `1.5.53` | `26.1.2-1.5.53.2545` (`12p16NkI`) | Client & Server |
-| Mod Tabs (Forked) *(optional host)* | `modtabs` | `26.1.2-0.2.0` | `26.1.2-0.2.0` ([CF file 8416705](https://www.curseforge.com/minecraft/mc-mods/mod-tabs-forked/files/8416705)) | **Client only** |
-| MidnightLib *(required by Mod Tabs Forked)* | `midnightlib` | `1.7.5` | `1.9.3+26.1-neoforge` | **Client only** |
+| Minecraft | `minecraft` | `26.2` (`[26.2,26.3)`) | `26.2` | Client & Server |
+| Java | — | **Java 25** | Eclipse Adoptium `25` | Client & Server |
+| NeoForge | `neoforge` | `26.2.0` (`[26.2.0,26.3.0)`) | `26.2.0.95` | Client & Server |
+| Sophisticated Backpacks | `sophisticatedbackpacks` | `3.26.28` | `26.2-3.26.28.2301` (Modrinth `6rLQjwp6`) | Client & Server |
+| Sophisticated Core | `sophisticatedcore` | `1.5.51` | `26.2-1.5.51.2546` (Modrinth `McCIC4Vz`) | Client & Server |
+| Mod Tabs (Forked) *(staged optional host)* | `modtabs` | `26.2-0.3.0` | `26.2-0.3.0` (LGPL-2.1 fork port) | **Client only** |
+| MidnightLib *(required by Mod Tabs Forked)* | `midnightlib` | `1.7.5` | `1.10.1+26.2-neoforge` (Modrinth `zLCs1BY8`) | **Client only** |
+| Curios API *(optional accessory compat)* | `curios` | — | `16.0.1+26.2` (Modrinth `ocDAvbe8`) | Client & Server |
 
-> **Important:** Do **not** install 1.20.1 or 1.21.1 tab-host jars on 26.1.2, and never install both upstream *Mod Tabs* and *Mod Tabs (Forked)* together (both declare `modId="modtabs"`).
+## Minecraft 26.2 API Adaptations
 
-## Build and verify (requires JDK 25)
-
-```bash
-export JAVA_HOME=/path/to/jdk-25
-./gradlew build
-./gradlew runServerSmoke -Psophisticatedtab.serverIsolation=true -Psophisticatedtab.packagedJar=true
-./gradlew runClientSmoke -Psophisticatedtab.smokeProfile=neo2612-085-mt
-./gradlew runClientSmoke -Psophisticatedtab.smokeProfile=neo2612-085-none -Psophisticatedtab.host=none
-```
-
-Build outputs:
-- `build/libs/sophisticatedtab-26.1.2-0.8.5.jar`
-- `build/libs/sophisticatedtab-26.1.2-0.8.5-sources.jar`
-
-## License
-
-MIT — includes MIT attribution for Legendary Tabs icon conventions in `META-INF/LEGENDARYTABS-LICENSE`. Upstream classes are never bundled.
+- `Minecraft#screen` / `Minecraft#setScreen(...)` migrated to `Minecraft.getInstance().gui.screen()` / `Minecraft.getInstance().gui.setScreen(...)` (`Gui` reorganization in 26.2).
+- Shares the complete `0.8.5` catalog, physical alias deduplication, Ender-linked shared-group capacity propagation, `Screen#rebuildWidgets()` in-place row refresher, 9-slice `GuiGraphicsExtractor` Settings & context menu theme, **Mods → Sophisticated Tab → Config** factory, live in-screen keybinds, and schema-v3 preferences with `26.1.2-0.8.5`.
+- `verifyJarContents` enforces that zero `vodmordia.*`, `sfiomn.*`, `net.p3pp3rf1y.*`, or smoke test classes are packaged inside `sophisticatedtab-26.2-0.8.5.jar`.

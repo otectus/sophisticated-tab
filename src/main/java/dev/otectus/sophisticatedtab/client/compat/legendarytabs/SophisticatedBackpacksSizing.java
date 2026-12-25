@@ -28,7 +28,7 @@ public final class SophisticatedBackpacksSizing {
     private static StorageLayout resolveLayout(Player player) {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null) {
-            var openLayout = BackpackCatalogService.openBackpackLayout(mc.screen, player);
+            var openLayout = BackpackCatalogService.openBackpackLayout(mc.gui.screen(), player);
             if (openLayout.isPresent()) {
                 return openLayout.get();
             }

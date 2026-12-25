@@ -68,7 +68,7 @@ public final class BackpackOpenCoordinator {
         lastOpenedTarget = null;
         HostManager.onReturnToInventory();
         closeQuietly(lp);
-        mc.setScreen(new InventoryScreen(player));
+        mc.gui.setScreen(new InventoryScreen(player));
     }
 
     public static void prepareForStandaloneScreen() {
@@ -84,7 +84,7 @@ public final class BackpackOpenCoordinator {
     public static void normalizeInventoryMenuIfStale() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer lp = mc.player;
-        if (lp != null && mc.screen instanceof InventoryScreen && lp.containerMenu != lp.inventoryMenu) {
+        if (lp != null && mc.gui.screen() instanceof InventoryScreen && lp.containerMenu != lp.inventoryMenu) {
             lp.containerMenu.removed(lp);
             lp.containerMenu = lp.inventoryMenu;
         }

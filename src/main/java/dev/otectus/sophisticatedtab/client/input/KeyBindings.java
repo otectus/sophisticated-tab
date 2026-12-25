@@ -48,13 +48,13 @@ public final class KeyBindings {
     public static void pollKeys() {
         Minecraft mc = Minecraft.getInstance();
         while (OPEN_SETTINGS.consumeClick()) {
-            if (mc.screen == null && mc.player != null) {
-                mc.setScreen(new BackpackSettingsScreen(null));
+            if (mc.gui.screen() == null && mc.player != null) {
+                mc.gui.setScreen(new BackpackSettingsScreen(null));
             }
         }
         while (TOGGLE_SETTINGS_TAB.consumeClick()) {
-            if (mc.player != null && isToggleScreenAllowed(mc.screen)) {
-                toggleSettingsTab(mc.screen);
+            if (mc.player != null && isToggleScreenAllowed(mc.gui.screen())) {
+                toggleSettingsTab(mc.gui.screen());
             }
         }
     }
@@ -78,7 +78,7 @@ public final class KeyBindings {
             if (isOpenSettingsScreenAllowed(screen)) {
                 BackpackSettingsScreen next = new BackpackSettingsScreen(screen);
                 BackpackOpenCoordinator.prepareForStandaloneScreen();
-                mc.setScreen(next);
+                mc.gui.setScreen(next);
                 event.setCanceled(true);
             }
             return;

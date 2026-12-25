@@ -123,7 +123,7 @@ public final class BackpackSettingsScreen extends Screen {
 
     public static int tabHostWidth(Player player) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.screen instanceof BackpackSettingsScreen bs && bs.width > 0) {
+        if (mc != null && mc.gui.screen() instanceof BackpackSettingsScreen bs && bs.width > 0) {
             return SettingsLayoutMath.computePanelWidth(bs.width);
         }
         if (mc != null && mc.getWindow() != null && mc.getWindow().getGuiScaledWidth() > 0) {
@@ -134,7 +134,7 @@ public final class BackpackSettingsScreen extends Screen {
 
     public static int tabHostHeight(Player player) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.screen instanceof BackpackSettingsScreen bs && bs.height > 0) {
+        if (mc != null && mc.gui.screen() instanceof BackpackSettingsScreen bs && bs.height > 0) {
             return SettingsLayoutMath.computePanelHeight(bs.height);
         }
         if (mc != null && mc.getWindow() != null && mc.getWindow().getGuiScaledHeight() > 0) {
@@ -445,7 +445,7 @@ public final class BackpackSettingsScreen extends Screen {
     private void refreshScreenAfterMutation() {
         BackpackCatalogService.invalidate();
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.screen == this) {
+        if (mc != null && mc.gui.screen() == this) {
             this.rebuildWidgets();
         } else {
             rebuildRows();
@@ -842,10 +842,10 @@ public final class BackpackSettingsScreen extends Screen {
             return;
         }
         if (parent instanceof BackpackScreen || parentWasNonInventoryContainer) {
-            mc.setScreen(mc.player != null ? new InventoryScreen(mc.player) : null);
+            mc.gui.setScreen(mc.player != null ? new InventoryScreen(mc.player) : null);
             return;
         }
-        mc.setScreen(parent);
+        mc.gui.setScreen(parent);
     }
 
     private int maxScrollOffset() {

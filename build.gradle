@@ -48,9 +48,6 @@ neoForge {
     runs {
         configureEach {
             systemProperty 'forge.logging.console.level', 'info'
-            // Mod Tabs (Forked) 0.2.0 retains @OnlyIn on its public TabBase API classes, which triggers
-            // NeoForge's dev-only (!FMLEnvironment.isProduction()) OnlyInWarningsHandler warning screen.
-            systemProperty 'neoforge.warnings.onlyin.hide', 'true'
             if (hostOverride) {
                 systemProperty 'sophisticatedtab.host', hostOverride
             }
@@ -113,8 +110,12 @@ configurations {
     modVerification
 }
 
+def modtabsDependency = (project.findProperty('modtabs_curse_file') ?: '').toString().trim()
+        ? modtabsDependency
+        : files(project.property('modtabs_local_jar'))
+
 dependencies {
-    compileOnly "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
+    compileOnly modtabsDependency
     compileOnly "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
     compileOnly "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
 
@@ -125,7 +126,7 @@ dependencies {
         }
     } else if (!providers.gradleProperty('sophisticatedtab.serverIsolation').map { it.toBoolean() }.getOrElse(false)) {
         if (runtimeHost == 'modtabs' || runtimeHost == 'both') {
-            runtimeOnly "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
+            runtimeOnly modtabsDependency
             runtimeOnly "maven.modrinth:midnightlib:${midnightlib_modrinth_version}"
         }
         runtimeOnly "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
@@ -140,7 +141,7 @@ dependencies {
         smokeRuntimeOnly files(releaseJar)
     }
 
-    modVerification "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
+    modVerification modtabsDependency
     modVerification "maven.modrinth:midnightlib:${midnightlib_modrinth_version}"
     modVerification "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
     modVerification "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"

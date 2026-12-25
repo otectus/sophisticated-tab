@@ -99,7 +99,7 @@ public final class ModTabsRowRefresher {
 
     private static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        Screen screen = mc.screen;
+        Screen screen = mc.gui.screen();
         Player player = mc.player;
         if (screen == null || player == null) {
             return;

@@ -20,13 +20,13 @@ public final class ModTabsSettingsTab extends TabBase {
     @Override
     public void openTargetScreen(Player player) {
         Minecraft mc = Minecraft.getInstance();
-        Screen current = mc.screen;
+        Screen current = mc.gui.screen();
         if (current instanceof BackpackSettingsScreen) {
             return;
         }
         BackpackSettingsScreen next = new BackpackSettingsScreen(current);
         BackpackOpenCoordinator.prepareForStandaloneScreen();
-        mc.setScreen(next);
+        mc.gui.setScreen(next);
     }
 
     @Override

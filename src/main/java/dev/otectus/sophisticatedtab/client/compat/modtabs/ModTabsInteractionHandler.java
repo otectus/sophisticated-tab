@@ -171,14 +171,14 @@ public final class ModTabsInteractionHandler {
             if (settingsAnchor.isPresent()) {
                 event.setCanceled(true);
                 resetState();
-                Minecraft.getInstance().setScreen(
+                Minecraft.getInstance().gui.setScreen(
                         new SettingsTabContextMenu(screen, settingsAnchor.get()[0], settingsAnchor.get()[1]));
             }
             return;
         }
         event.setCanceled(true);
         resetState();
-        Minecraft.getInstance().setScreen(
+        Minecraft.getInstance().gui.setScreen(
                 new BackpackTabContextMenu(screen, hit.get().tab().entry(), hit.get().anchorX(), hit.get().anchorY()));
     }
 

@@ -67,8 +67,8 @@ final class ModTabsSmokeHelper {
 
     static void ensureMaxTabsPerPageForTest(Minecraft mc, int maxPerPage) {
         TabsMenu.setMaxTabsPerPage(maxPerPage);
-        if (mc.screen != null) {
-            dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsRowRefresher.rebuildScreenInPlace(mc.screen);
+        if (mc.gui.screen() != null) {
+            dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsRowRefresher.rebuildScreenInPlace(mc.gui.screen());
         }
     }
 
@@ -104,16 +104,16 @@ final class ModTabsSmokeHelper {
     }
 
     static void clickFirstVisibleBackpackTab(Minecraft mc) {
-        TabButton button = backpackButtons(mc.screen).getFirst();
+        TabButton button = backpackButtons(mc.gui.screen()).getFirst();
         int clickX = button.getX() + TabsMenu.getAnimatedXOffset() + Math.max(2, TabsMenu.effectiveTabWidth() / 2);
         int clickY = button.getY() + TabsMenu.getAnimatedYOffset() + Math.max(2, TabsMenu.effectiveTabHeight() / 2);
         var press = new ScreenEvent.MouseButtonPressed.Pre(
-                mc.screen, new MouseButtonEvent(clickX, clickY, new MouseButtonInfo(0, 0)), false);
+                mc.gui.screen(), new MouseButtonEvent(clickX, clickY, new MouseButtonInfo(0, 0)), false);
         NeoForge.EVENT_BUS.post(press);
         ClientSmoke.require(press.isCanceled() && ModTabsInteractionHandler.gestureActive(),
                 "Mod Tabs click press captured");
         var release = new ScreenEvent.MouseButtonReleased.Pre(
-                mc.screen, new MouseButtonEvent(clickX, clickY, new MouseButtonInfo(0, 0)));
+                mc.gui.screen(), new MouseButtonEvent(clickX, clickY, new MouseButtonInfo(0, 0)));
         NeoForge.EVENT_BUS.post(release);
         ClientSmoke.require(release.isCanceled() && !ModTabsInteractionHandler.gestureActive(),
                 "Mod Tabs click release triggers open");
@@ -125,8 +125,8 @@ final class ModTabsSmokeHelper {
     }
 
     static void dragFirstBeyondLast(Minecraft mc, boolean expectLastGlobal) {
-        ClientSmoke.require(!TabsMenu.isEditing(mc.screen), "Mod Tabs not in edit mode");
-        var buttons = backpackButtons(mc.screen);
+        ClientSmoke.require(!TabsMenu.isEditing(mc.gui.screen()), "Mod Tabs not in edit mode");
+        var buttons = backpackButtons(mc.gui.screen());
         var first = buttons.getFirst();
         var last = buttons.getLast();
         int movingVisualIndex = ((ModTabsBackpackTab) first.tabBase).visualIndex();
@@ -139,14 +139,14 @@ final class ModTabsSmokeHelper {
         int y = first.getY() + ay + Math.max(2, TabsMenu.effectiveTabHeight() / 2);
         int x = last.getX() + ax + TabsMenu.effectiveTabWidth() + 2;
         var press = new ScreenEvent.MouseButtonPressed.Pre(
-                mc.screen, new MouseButtonEvent(startX, y, new MouseButtonInfo(0, 0)), false);
+                mc.gui.screen(), new MouseButtonEvent(startX, y, new MouseButtonInfo(0, 0)), false);
         NeoForge.EVENT_BUS.post(press);
         ClientSmoke.require(press.isCanceled() && ModTabsInteractionHandler.gestureActive(),
                 "Mod Tabs drag press captured");
         GuiGraphicsExtractor gui = new GuiGraphicsExtractor(mc, new GuiRenderState(), x, y);
-        ModTabsInteractionHandler.onRenderPost(new ScreenEvent.Render.Post(mc.screen, gui, x, y, 0));
+        ModTabsInteractionHandler.onRenderPost(new ScreenEvent.Render.Post(mc.gui.screen(), gui, x, y, 0));
         NeoForge.EVENT_BUS.post(new ScreenEvent.MouseButtonReleased.Pre(
-                mc.screen, new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0))));
+                mc.gui.screen(), new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0))));
         ClientSmoke.require(!ModTabsInteractionHandler.gestureActive(),
                 "Mod Tabs drag release clears gesture");
 

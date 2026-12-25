@@ -107,7 +107,7 @@ public abstract class AbstractTabContextMenu extends Screen {
 
     protected void back() {
         BackpackCatalogService.invalidate();
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     private int clampX(int desiredX) {
