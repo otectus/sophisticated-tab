@@ -1,29 +1,25 @@
 package dev.otectus.sophisticatedtab.client.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.otectus.sophisticatedtab.client.catalog.BackpackCatalogService;
 import dev.otectus.sophisticatedtab.client.gui.theme.GuiTheme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-// Tiny floating popup anchored under a right-clicked tab. Renders the parent
-// inventory/backpack screen as a dimmed background and presents a vertical list
-// of Entry actions; clicking outside the menu dismisses it. Subclasses supply
-// the concrete entries via {@link #entries()}.
+/**
+ * Tiny floating popup anchored under a right-clicked tab. Renders the parent
+ * inventory/backpack screen in an earlier stratum, then dims and presents a
+ * vertical list of {@link Entry} actions; clicking outside dismisses it.
+ */
 public abstract class AbstractTabContextMenu extends Screen {
 
     protected static final int ENTRY_HEIGHT = 14;
     protected static final int ENTRY_PADDING_X = 6;
     protected static final int MENU_PADDING = 5;
     protected static final int MIN_MENU_WIDTH = 96;
-
-    // Forward pose Z so the dim + menu BG sit above parent inventory items
-    // (which render at Z ~100-150 via ItemRenderer). Without this, parent items
-    // pass the depth test and remain visible through the popup.
-    protected static final float OVERLAY_Z = 400.0f;
 
     protected final Screen parent;
     private final int anchorX;
@@ -41,7 +37,6 @@ public abstract class AbstractTabContextMenu extends Screen {
         this.anchorY = anchorY;
     }
 
-    // The actions this menu offers, top to bottom.
     protected abstract Entry[] entries();
 
     @Override
@@ -77,10 +72,8 @@ public abstract class AbstractTabContextMenu extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // 1.21.1 Screen.render calls this before rendering widgets. Our render
-        // method already draws the parent and dim layer; another blur/menu
-        // background here would cover the popup and blur the parent twice.
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // Parent and dim layer are extracted in extractRenderState.
     }
 
     @Override
@@ -89,29 +82,25 @@ public abstract class AbstractTabContextMenu extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (parent != null) {
-            parent.render(graphics, -1, -1, partialTick);
+            parent.extractBackground(graphics, -1, -1, partialTick);
+            parent.extractRenderState(graphics, -1, -1, partialTick);
         }
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0f, 0.0f, OVERLAY_Z);
+        graphics.nextStratum();
         graphics.fillGradient(0, 0, this.width, this.height, 0x40000000, 0x60000000);
-
         GuiTheme.get().draw(graphics, "context_panel", menuX, menuY, menuWidth, menuHeight);
-
-        RenderSystem.enableBlend();
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.pose().popPose();
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // If the click lands inside the menu, defer to the button widgets via super.
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         if (mouseX >= menuX && mouseX < menuX + menuWidth
                 && mouseY >= menuY && mouseY < menuY + menuHeight) {
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(event, doubleClick);
         }
-        // Click-outside dismisses without action.
         back();
         return true;
     }

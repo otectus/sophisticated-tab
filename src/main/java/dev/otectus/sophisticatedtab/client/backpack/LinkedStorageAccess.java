@@ -10,18 +10,14 @@ import java.util.function.Supplier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 
 /**
  * Read-only access to Sophisticated Core's physical linked-storage endpoint metadata
- * and client-synced shared group capacity.
- *
- * <p>Uses guarded reflection so older Sophisticated Core releases (such as 1.4.89)
- * without linked-storage components still run cleanly, and never mutates item components.
+ * and client-synced shared group capacity on NeoForge 26.1.2.
  */
 public final class LinkedStorageAccess {
 
@@ -86,20 +82,18 @@ public final class LinkedStorageAccess {
             try {
                 Object res = clientHostDescriptorMethod.invoke(null, groupId);
                 if (res instanceof Optional<?> opt && opt.orElse(null) instanceof CompoundTag desc
-                        && desc.contains("virtualCarrier", Tag.TAG_COMPOUND)) {
-                    CompoundTag carrier = desc.getCompound("virtualCarrier");
-                    if (carrier.contains("components", Tag.TAG_COMPOUND)) {
-                        CompoundTag comps = carrier.getCompound("components");
-                        if (comps.contains("sophisticatedcore:number_of_inventory_slots", Tag.TAG_INT)) {
-                            int saved = comps.getInt("sophisticatedcore:number_of_inventory_slots");
-                            if (saved > 0) {
-                                return Optional.of(saved);
-                            }
+                        && desc.contains("virtualCarrier")) {
+                    CompoundTag carrier = desc.getCompoundOrEmpty("virtualCarrier");
+                    if (carrier.contains("components")) {
+                        CompoundTag comps = carrier.getCompoundOrEmpty("components");
+                        int saved = comps.getIntOr("sophisticatedcore:number_of_inventory_slots", 0);
+                        if (saved > 0) {
+                            return Optional.of(saved);
                         }
                     }
-                    ResourceLocation itemId = ResourceLocation.tryParse(carrier.getString("id"));
+                    Identifier itemId = Identifier.tryParse(carrier.getStringOr("id", ""));
                     if (itemId != null && BuiltInRegistries.ITEM.containsKey(itemId)) {
-                        Item item = BuiltInRegistries.ITEM.get(itemId);
+                        Item item = BuiltInRegistries.ITEM.getValue(itemId);
                         if (item instanceof BackpackItem backpackItem) {
                             return Optional.of(backpackItem.getNumberOfSlots());
                         }

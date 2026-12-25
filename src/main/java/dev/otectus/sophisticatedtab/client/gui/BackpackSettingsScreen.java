@@ -18,12 +18,14 @@ import dev.otectus.sophisticatedtab.client.prefs.BackpackTabPreferences;
 import dev.otectus.sophisticatedtab.client.prefs.PreferenceProfile;
 import dev.otectus.sophisticatedtab.client.prefs.PreferenceState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -152,15 +154,18 @@ public final class BackpackSettingsScreen extends Screen {
         return panelY;
     }
 
+    public void rebuildScreenWidgets() {
+        this.rebuildWidgets();
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Rendered explicitly at the start of render(...) so Screen.super.render(...)
-        // does not paint a second background/blur over the panel and tabs.
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // Extracted explicitly at the start of extractRenderState.
     }
 
     @Override
@@ -293,7 +298,7 @@ public final class BackpackSettingsScreen extends Screen {
     }
 
     private void adjustMaxTabs(int direction) {
-        int step = Screen.hasShiftDown() ? 5 : 1;
+        int step = Minecraft.getInstance().hasShiftDown() ? 5 : 1;
         int current = BackpackTabPreferences.maxBackpackTabs();
         int next;
         if (direction < 0) {
@@ -441,45 +446,45 @@ public final class BackpackSettingsScreen extends Screen {
         BackpackCatalogService.invalidate();
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.screen == this) {
-            this.resize(mc, this.width, this.height);
+            this.rebuildWidgets();
         } else {
             rebuildRows();
         }
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         pendingTooltip = null;
-        this.renderTransparentBackground(graphics);
+        this.extractTransparentBackground(graphics);
 
         renderPanel(graphics);
         renderListContent(graphics, mouseX, mouseY);
         renderScrollbar(graphics, mouseX, mouseY);
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         renderPendingTooltip(graphics, mouseX, mouseY);
         expireConfirmIfStale();
     }
 
-    private void renderPanel(GuiGraphics gui) {
+    private void renderPanel(GuiGraphicsExtractor gui) {
         GuiTheme theme = GuiTheme.get();
         theme.draw(gui, "panel", panelX, panelY, panelWidth, panelHeight);
         theme.draw(gui, "well", wellX, wellY, wellW, wellH);
 
         Component title = this.getTitle();
         int titleX = panelX + (panelWidth - this.font.width(title)) / 2;
-        gui.drawString(this.font, title, titleX, panelY + 7,
+        gui.text(this.font, title, titleX, panelY + 7,
                 theme.color(ThemeColor.TITLE), theme.titleShadow());
     }
 
-    private void renderListContent(GuiGraphics gui, int mouseX, int mouseY) {
+    private void renderListContent(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         GuiTheme theme = GuiTheme.get();
         if (rows.size() == 1 && rows.get(0).kind == RowKind.EMPTY) {
             Component empty = rows.get(0).label;
             int tx = listX + (listW - this.font.width(empty)) / 2;
             int ty = listY + (listH - this.font.lineHeight) / 2;
-            gui.drawString(this.font, empty, tx, ty,
+            gui.text(this.font, empty, tx, ty,
                     theme.color(ThemeColor.EMPTY_TEXT), theme.rowTextShadow());
             return;
         }
@@ -493,18 +498,18 @@ public final class BackpackSettingsScreen extends Screen {
         }
     }
 
-    private void renderRow(GuiGraphics gui, GuiTheme theme, Row r, int x, int y, int w, int mouseX, int mouseY) {
+    private void renderRow(GuiGraphicsExtractor gui, GuiTheme theme, Row r, int x, int y, int w, int mouseX, int mouseY) {
         boolean hovered = mouseX >= x && mouseX < x + w
                 && mouseY >= y && mouseY < y + SettingsLayoutMath.ROW_HEIGHT;
         switch (r.kind) {
             case HEADER -> {
                 theme.draw(gui, "section_header", x, y + 1, w, SettingsLayoutMath.ROW_HEIGHT - 2);
-                gui.drawString(this.font, r.label, x + 5, y + 5,
+                gui.text(this.font, r.label, x + 5, y + 5,
                         theme.color(ThemeColor.SECTION_HEADER), theme.rowTextShadow());
             }
             case EMPTY -> {
                 int tx = x + (w - this.font.width(r.label)) / 2;
-                gui.drawString(this.font, r.label, tx, y + 5,
+                gui.text(this.font, r.label, tx, y + 5,
                         theme.color(ThemeColor.EMPTY_TEXT), theme.rowTextShadow());
             }
             case CARRIED -> renderCarriedRow(gui, theme, r, x, y, w, hovered, mouseX, mouseY);
@@ -537,7 +542,7 @@ public final class BackpackSettingsScreen extends Screen {
         return new CarriedRowLayout(pillX, pillW, pillLabel, showArrows, upX, downX, nameX, maxNameW);
     }
 
-    private void renderCarriedRow(GuiGraphics gui, GuiTheme theme, Row r, int x, int y, int w,
+    private void renderCarriedRow(GuiGraphicsExtractor gui, GuiTheme theme, Row r, int x, int y, int w,
                                   boolean hovered, int mouseX, int mouseY) {
         BackpackEntry entry = r.entry;
         UUID id = r.uuid;
@@ -549,7 +554,7 @@ public final class BackpackSettingsScreen extends Screen {
         theme.draw(gui, plateSprite, x, y, w, SettingsLayoutMath.ROW_HEIGHT);
 
         theme.draw(gui, "slot", x + 1, y, 18, 18);
-        gui.renderItem(entry.icon(), x + 2, y + 1);
+        gui.item(entry.icon(), x + 2, y + 1);
 
         CarriedRowLayout layout = layoutCarriedRow(r, x, w);
         int pillY = y + 2;
@@ -573,7 +578,7 @@ public final class BackpackSettingsScreen extends Screen {
         if (id == null) {
             theme.draw(gui, "toggle_disabled", layout.pillX(), pillY, layout.pillW(), PILL_HEIGHT);
             int starX = layout.pillX() + (layout.pillW() - this.font.width(layout.pillLabel())) / 2;
-            gui.drawString(this.font, layout.pillLabel(), starX, pillY + 3,
+            gui.text(this.font, layout.pillLabel(), starX, pillY + 3,
                     theme.color(ThemeColor.BADGE_MUTED_TEXT), theme.rowTextShadow());
             if (hovered) {
                 pendingTooltip = List.of(
@@ -597,7 +602,7 @@ public final class BackpackSettingsScreen extends Screen {
             }
             theme.draw(gui, pillSprite, layout.pillX(), pillY, layout.pillW(), PILL_HEIGHT);
             theme.drawNatural(gui, r.hidden ? "eye_hidden" : "eye_visible", layout.pillX() + 3, pillY + 2);
-            gui.drawString(this.font, layout.pillLabel(), layout.pillX() + 3 + EYE_SIZE + 3, pillY + 3,
+            gui.text(this.font, layout.pillLabel(), layout.pillX() + 3 + EYE_SIZE + 3, pillY + 3,
                     theme.color(textColor), theme.rowTextShadow());
 
             if (r.capped && pillHovered && pendingTooltip == null) {
@@ -609,7 +614,7 @@ public final class BackpackSettingsScreen extends Screen {
 
         Component name = entry.displayName();
         boolean truncated = this.font.width(name) > layout.maxNameW();
-        gui.drawString(this.font, truncate(name, layout.maxNameW()), layout.nameX(), y + 5,
+        gui.text(this.font, truncate(name, layout.maxNameW()), layout.nameX(), y + 5,
                 theme.color(muted ? ThemeColor.ROW_TEXT_HIDDEN : ThemeColor.ROW_TEXT),
                 theme.rowTextShadow());
         if (hovered && truncated && id != null && pendingTooltip == null) {
@@ -617,7 +622,7 @@ public final class BackpackSettingsScreen extends Screen {
         }
     }
 
-    private static void renderOrderArrow(GuiGraphics gui, GuiTheme theme, int x, int y,
+    private static void renderOrderArrow(GuiGraphicsExtractor gui, GuiTheme theme, int x, int y,
                                          boolean up, boolean enabled, boolean hovered) {
         String sprite = !enabled
                 ? "toggle_disabled"
@@ -637,10 +642,10 @@ public final class BackpackSettingsScreen extends Screen {
         }
     }
 
-    private void renderUnknownRow(GuiGraphics gui, GuiTheme theme, Row r, int x, int y, int w, boolean hovered) {
+    private void renderUnknownRow(GuiGraphicsExtractor gui, GuiTheme theme, Row r, int x, int y, int w, boolean hovered) {
         theme.draw(gui, "row_muted", x, y, w, SettingsLayoutMath.ROW_HEIGHT);
         theme.draw(gui, "slot", x + 1, y, 18, 18);
-        gui.renderItem(PLACEHOLDER_ICON, x + 2, y + 1);
+        gui.item(PLACEHOLDER_ICON, x + 2, y + 1);
 
         String shortId = r.uuid != null ? r.uuid.toString().substring(0, 8) : "????????";
         int badgeW = Math.max(44, this.font.width(shortId) + 8);
@@ -648,12 +653,12 @@ public final class BackpackSettingsScreen extends Screen {
         int badgeY = y + 2;
         theme.draw(gui, "toggle_disabled", badgeX, badgeY, badgeW, PILL_HEIGHT);
         int idX = badgeX + (badgeW - this.font.width(shortId)) / 2;
-        gui.drawString(this.font, shortId, idX, badgeY + 3,
+        gui.text(this.font, shortId, idX, badgeY + 3,
                 theme.color(ThemeColor.UUID_TEXT), theme.rowTextShadow());
 
         int nameX = x + 22;
         int maxNameW = Math.max(16, badgeX - 4 - nameX);
-        gui.drawString(this.font, truncate(r.label, maxNameW), nameX, y + 5,
+        gui.text(this.font, truncate(r.label, maxNameW), nameX, y + 5,
                 theme.color(ThemeColor.ROW_TEXT_UNKNOWN), theme.rowTextShadow());
 
         if (hovered && r.uuid != null) {
@@ -661,7 +666,7 @@ public final class BackpackSettingsScreen extends Screen {
         }
     }
 
-    private void renderScrollbar(GuiGraphics gui, int mouseX, int mouseY) {
+    private void renderScrollbar(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         GuiTheme theme = GuiTheme.get();
         theme.draw(gui, "scroll_track", scrollTrackX, scrollTrackY, scrollTrackW, scrollTrackH);
 
@@ -680,7 +685,7 @@ public final class BackpackSettingsScreen extends Screen {
         theme.drawNatural(gui, sprite, thumbX, thumbY);
     }
 
-    private void renderPendingTooltip(GuiGraphics gui, int mouseX, int mouseY) {
+    private void renderPendingTooltip(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         if (pendingTooltip == null || pendingTooltip.isEmpty()) {
             return;
         }
@@ -689,7 +694,7 @@ public final class BackpackSettingsScreen extends Screen {
         for (Component line : pendingTooltip) {
             lines.addAll(this.font.split(line, maxWidth));
         }
-        gui.renderTooltip(this.font, lines, mouseX, mouseY);
+        gui.setTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
 
     private FormattedCharSequence truncate(Component text, int maxWidth) {
@@ -705,8 +710,10 @@ public final class BackpackSettingsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        if (event.button() == 0) {
             if (mouseX >= scrollTrackX && mouseX < scrollTrackX + scrollTrackW
                     && mouseY >= scrollTrackY && mouseY < scrollTrackY + scrollTrackH) {
                 int maxScroll = maxScrollOffset();
@@ -738,27 +745,27 @@ public final class BackpackSettingsScreen extends Screen {
                 drawn++;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (button == 0 && draggingScrollbar) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (event.button() == 0 && draggingScrollbar) {
             int maxScroll = maxScrollOffset();
             scrollOffset = SettingsLayoutMath.computeScrollOffsetFromDrag(
-                    mouseY, scrollbarGrabOffsetY, scrollTrackY + 1, scrollTrackH - 2, maxScroll);
+                    event.y(), scrollbarGrabOffsetY, scrollTrackY + 1, scrollTrackH - 2, maxScroll);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0 && draggingScrollbar) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0 && draggingScrollbar) {
             draggingScrollbar = false;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
@@ -773,12 +780,12 @@ public final class BackpackSettingsScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 256) {
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == 256) {
             back();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
@@ -793,16 +800,17 @@ public final class BackpackSettingsScreen extends Screen {
         CarriedRowLayout layout = layoutCarriedRow(r, listX, listW);
         int pillY = rowY + 2;
         if (layout.showArrows() && mouseY >= pillY && mouseY < pillY + PILL_HEIGHT) {
+            boolean shift = Minecraft.getInstance().hasShiftDown();
             if (mouseX >= layout.upX() && mouseX < layout.upX() + ARROW_BTN_W) {
                 if (r.canMoveUp) {
-                    int delta = Screen.hasShiftDown() ? -identifiedOrderedIds.size() : -1;
+                    int delta = shift ? -identifiedOrderedIds.size() : -1;
                     moveCarriedRow(r.uuid, delta);
                 }
                 return;
             }
             if (mouseX >= layout.downX() && mouseX < layout.downX() + ARROW_BTN_W) {
                 if (r.canMoveDown) {
-                    int delta = Screen.hasShiftDown() ? identifiedOrderedIds.size() : +1;
+                    int delta = shift ? identifiedOrderedIds.size() : +1;
                     moveCarriedRow(r.uuid, delta);
                 }
                 return;

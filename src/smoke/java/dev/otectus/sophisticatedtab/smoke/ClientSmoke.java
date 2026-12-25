@@ -1,12 +1,10 @@
 package dev.otectus.sophisticatedtab.smoke;
 
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.otectus.sophisticatedtab.client.backpack.BackpackInventoryAccess;
@@ -29,18 +27,17 @@ import dev.otectus.sophisticatedtab.client.prefs.PreferencesStorage;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.core.component.DataComponentType;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.LivingEntity;
@@ -48,7 +45,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -63,7 +59,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Host-agnostic, isolated real client/server integration suite for NeoForge 1.21.1. Never ships in the addon jar. */
+/** Host-agnostic, isolated real client/server integration suite for NeoForge 26.1.2. Never ships in the addon jar. */
 public final class ClientSmoke {
     private static final Logger LOG = LoggerFactory.getLogger("sophisticatedtab/smoke");
 
@@ -77,9 +73,12 @@ public final class ClientSmoke {
     private static boolean accessoryModLoaded;
     private static boolean linkedStorageSupported;
     private static int curiosWaitRetries;
+    private static int accessoryReadyRenderFrame = -1;
+    private static int renderFrames;
 
     static void register() {
         NeoForge.EVENT_BUS.addListener(ClientSmoke::tick);
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.Render.Post e) -> renderFrames++);
     }
 
     private static void tick(ClientTickEvent.Post event) {
@@ -104,17 +103,19 @@ public final class ClientSmoke {
                     BackpackTabPreferences.repository().load(PreferenceState.EMPTY, false);
                 }
                 mc.options.guiScale().set(mc.getWindow().getHeight() < 580 ? 1 : 2);
-                mc.resizeDisplay();
+                mc.resizeGui();
                 accessoryModLoaded = ModList.get().isLoaded("accessories") || ModList.get().isLoaded("curios");
                 linkedStorageSupported = hasLinkedStorageComponent();
                 curiosWaitRetries = 0;
+                accessoryReadyRenderFrame = -1;
                 phase++;
                 mc.createWorldOpenFlows().createFreshLevel("parity-" + System.currentTimeMillis(),
-                        new LevelSettings("Parity test", GameType.SURVIVAL, false, Difficulty.PEACEFUL,
-                                true, new GameRules(), WorldDataConfiguration.DEFAULT),
+                        new LevelSettings("Parity test", GameType.SURVIVAL,
+                                new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false),
+                                true, WorldDataConfiguration.DEFAULT),
                         new WorldOptions(42, false, false),
-                        registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
-                                .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), new TitleScreen());
+                        registries -> registries.lookupOrThrow(Registries.WORLD_PRESET)
+                                .getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), new TitleScreen());
                 return;
             }
             if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) return;
@@ -126,7 +127,10 @@ public final class ClientSmoke {
 
             if (phase >= 1 && phase < 31 && mc.getWindow().getHeight() < 580 && mc.options.guiScale().get() != 1) {
                 mc.options.guiScale().set(1);
-                mc.resizeDisplay();
+                mc.resizeGui();
+                if (mc.screen != null) {
+                    dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsRowRefresher.rebuildScreenInPlace(mc.screen);
+                }
             }
 
             switch (phase) {
@@ -163,8 +167,19 @@ public final class ClientSmoke {
                         return;
                     }
                     require(one.size() == 1,
-                            "single carried/equipped bag discovered as 1 entry (Issue #1 fixed; count=" + one.size() + ", gameTime=" + mc.level.getGameTime() + ")");
+                            "single carried/equipped bag discovered as 1 entry (count=" + one.size() + ", gameTime=" + mc.level.getGameTime() + ")");
                     assertRow(1);
+                    if (accessoryModLoaded) {
+                        if (accessoryReadyRenderFrame < 0) {
+                            accessoryReadyRenderFrame = renderFrames;
+                            cooldown = 1;
+                            return;
+                        }
+                        if (renderFrames <= accessoryReadyRenderFrame) {
+                            cooldown = 1;
+                            return;
+                        }
+                    }
                     if (accessoryModLoaded) {
                         var rawTuples = new java.util.ArrayList<String>();
                         BackpackInventoryAccess.runOnBackpacks(mc.player, (stack, handler, identifier, slot) -> {
@@ -288,7 +303,7 @@ public final class ClientSmoke {
                             serverPlayer().inventoryMenu.broadcastChanges();
                         });
                     } else {
-                        LOG.info("PASS: skipped linked endpoint check (legacy Core without LINKED_STORAGE_ENDPOINT)");
+                        LOG.info("PASS: skipped linked endpoint check");
                     }
 
                     // Verify OPEN_SETTINGS keybind live inside InventoryScreen (even with gear hidden)
@@ -297,7 +312,7 @@ public final class ClientSmoke {
                     KeyMapping.resetMapping();
                     BackpackTabPreferences.setSettingsTabHidden(true);
                     mc.setScreen(new InventoryScreen(mc.player));
-                    var openInMenuEvt = new ScreenEvent.KeyPressed.Pre(mc.screen, openKeyProbe.getValue(), 0, 0);
+                    var openInMenuEvt = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKeyProbe.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(openInMenuEvt);
                     require(openInMenuEvt.isCanceled() && mc.screen instanceof BackpackSettingsScreen,
                             "OPEN_SETTINGS opens BackpackSettingsScreen live from InventoryScreen");
@@ -362,7 +377,7 @@ public final class ClientSmoke {
                     Screen invBeforeMenu = mc.screen;
                     BackpackTabContextMenu staleMenu = new BackpackTabContextMenu(invBeforeMenu, stale, 20, 20);
                     mc.setScreen(staleMenu);
-                    ((Button) staleMenu.children().getFirst()).onPress();
+                    ((Button) staleMenu.children().getFirst()).onPress(new KeyEvent(32, 0, 0));
                     require(mc.screen == invBeforeMenu, "stale context menu open dismisses back to parent");
                     assertRow(4);
                     capture("01-inventory");
@@ -389,9 +404,6 @@ public final class ClientSmoke {
                         require(serverPlayer().getInventory().countItem(Items.DIAMOND) == 2, "carried stack returned before open");
                     });
                     assertRow(4);
-                    if (HostManager.activeHost() == HostKind.LEGENDARY_TABS) {
-                        require(LtSmokeHelper.countReturnTabs(mc.screen) == 1, "single return tab");
-                    }
                     capture("02-backpack");
                     openMenu = mc.player.containerMenu.containerId;
                     openTab(mc.player, 1);
@@ -454,18 +466,18 @@ public final class ClientSmoke {
                     }
                     capture("04-settings");
                     require(BackpackTabPreferences.setMaxBackpackTabs(2), "maxBackpackTabs updated to 2");
-                    mc.screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    ((BackpackSettingsScreen) mc.screen).rebuildScreenWidgets();
                     require(BackpackCatalogService.visible(mc.player).size() == 2
                                     && BackpackCatalogService.orderedVisible(mc.player).size() == 3,
                             "maxBackpackTabs caps visible strip while preserving orderedVisible");
                     assertRow(2);
                     require(BackpackTabPreferences.setMaxBackpackTabs(0), "maxBackpackTabs reset to All");
-                    mc.screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    ((BackpackSettingsScreen) mc.screen).rebuildScreenWidgets();
                     assertRow(3);
-                    mc.screen.keyPressed(256, 0, 0);
+                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
                     require(mc.screen == parent, "settings escape restores parent");
                     BackpackTabPreferences.setSettingsTabHidden(true);
-                    mc.screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    ModTabsSmokeHelper.ensureMaxTabsPerPageForTest(mc, 0);
                     require(!hasSettingsTab(mc.screen), "hide gear");
                     BackpackTabPreferences.setSettingsTabHidden(false);
                     BackpackTabPreferences.resetOrder();
@@ -484,7 +496,7 @@ public final class ClientSmoke {
                     require(hasSettingsTab(mc.screen), "settings tab visible when opened from backpack");
                     onServer(() -> require(serverPlayer().containerMenu == serverPlayer().inventoryMenu,
                             "backpack server container closed before settings"));
-                    mc.screen.keyPressed(256, 0, 0);
+                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
                     next(15);
                 }
                 case 21 -> {
@@ -495,11 +507,11 @@ public final class ClientSmoke {
                 }
                 case 22 -> {
                     require(mc.screen instanceof BackpackSettingsScreen, "settings open before vanished-return escape");
-                    mc.screen.keyPressed(256, 0, 0);
+                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
                     require(mc.screen instanceof InventoryScreen, "vanished returnBackpack escapes to InventoryScreen");
                     var dummyContainer = new DummyContainerScreen(mc.player.getInventory());
                     mc.setScreen(new BackpackSettingsScreen(dummyContainer));
-                    mc.screen.keyPressed(256, 0, 0);
+                    mc.screen.keyPressed(new KeyEvent(256, 0, 0));
                     require(mc.screen instanceof InventoryScreen, "non-inventory container parent escapes to InventoryScreen");
                     onServer(() -> {
                         ServerPlayer p = serverPlayer();
@@ -514,9 +526,7 @@ public final class ClientSmoke {
                 case 23 -> {
                     BackpackCatalogService.invalidate();
                     require(BackpackCatalogService.visible(mc.player).size() == 10, "10 carried bags discovered");
-                    if (HostManager.activeHost() == HostKind.MOD_TABS) {
-                        ModTabsSmokeHelper.ensureMaxTabsPerPageForTest(mc, 8);
-                    }
+                    ModTabsSmokeHelper.ensureMaxTabsPerPageForTest(mc, 8);
                     mc.setScreen(new InventoryScreen(mc.player));
                     next(15);
                 }
@@ -532,20 +542,14 @@ public final class ClientSmoke {
                     require(page2Buttons >= 2 && page2Buttons <= 8, "page 2 shows remaining backpacks (" + page2Buttons + ")");
                     capture("05-ten-bags-page2");
                     exerciseDrag(mc, false);
-                    if (HostManager.activeHost() == HostKind.MOD_TABS) {
-                        ModTabsSmokeHelper.clickFirstVisibleBackpackTab(mc);
-                        next(15);
-                    } else {
-                        next(1);
-                    }
+                    ModTabsSmokeHelper.clickFirstVisibleBackpackTab(mc);
+                    next(15);
                 }
                 case 26 -> {
-                    if (HostManager.activeHost() == HostKind.MOD_TABS) {
-                        require(mc.screen instanceof BackpackScreen, "Mod Tabs page-2 left-click opens backpack");
-                        require(ModTabsSmokeHelper.firstVisibleBackpackIndex(mc.screen) > 0,
-                                "Mod Tabs page-2 left-click preserves page offset on opened BackpackScreen");
-                        BackpackOpenCoordinator.openInventoryFromBackpack(mc.player);
-                    }
+                    require(mc.screen instanceof BackpackScreen, "Mod Tabs page-2 left-click opens backpack");
+                    require(ModTabsSmokeHelper.firstVisibleBackpackIndex(mc.screen) > 0,
+                            "Mod Tabs page-2 left-click preserves page offset on opened BackpackScreen");
+                    BackpackOpenCoordinator.openInventoryFromBackpack(mc.player);
                     onServer(() -> {
                         ServerPlayer p = serverPlayer();
                         clearAllBags(p);
@@ -568,16 +572,16 @@ public final class ClientSmoke {
                     KeyBindings.TOGGLE_SETTINGS_TAB.setKey(toggleKey);
                     KeyBindings.OPEN_SETTINGS.setKey(openKey);
                     KeyMapping.resetMapping();
-                    var ignoredKey = new ScreenEvent.KeyPressed.Pre(mc.screen, toggleKey.getValue(), 0, 0);
+                    var ignoredKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(ignoredKey);
                     require(!ignoredKey.isCanceled() && !BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle keybind ignored on non-container screen");
                     mc.setScreen(new InventoryScreen(mc.player));
-                    var hideKey = new ScreenEvent.KeyPressed.Pre(mc.screen, toggleKey.getValue(), 0, 0);
+                    var hideKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(hideKey);
                     require(hideKey.isCanceled() && BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle settings keybind hides gear live on InventoryScreen");
-                    var showKey = new ScreenEvent.KeyPressed.Pre(mc.screen, toggleKey.getValue(), 0, 0);
+                    var showKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(toggleKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(showKey);
                     require(showKey.isCanceled() && !BackpackTabPreferences.isSettingsTabHidden(),
                             "toggle settings keybind restores gear live on InventoryScreen");
@@ -589,7 +593,7 @@ public final class ClientSmoke {
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
                     KeyBindings.OPEN_SETTINGS.setKey(openKey);
                     KeyMapping.resetMapping();
-                    var openFromBag = new ScreenEvent.KeyPressed.Pre(mc.screen, openKey.getValue(), 0, 0);
+                    var openFromBag = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(openFromBag);
                     require(openFromBag.isCanceled() && mc.screen instanceof BackpackSettingsScreen,
                             "OPEN_SETTINGS opens BackpackSettingsScreen live from BackpackScreen");
@@ -599,7 +603,7 @@ public final class ClientSmoke {
                     onServer(() -> require(serverPlayer().containerMenu == serverPlayer().inventoryMenu,
                             "OPEN_SETTINGS closed server BackpackContainer cleanly"));
                     var openKey = InputConstants.Type.KEYSYM.getOrCreate(80);
-                    var closeSettingsViaKey = new ScreenEvent.KeyPressed.Pre(mc.screen, openKey.getValue(), 0, 0);
+                    var closeSettingsViaKey = new ScreenEvent.KeyPressed.Pre(mc.screen, new KeyEvent(openKey.getValue(), 0, 0));
                     NeoForge.EVENT_BUS.post(closeSettingsViaKey);
                     next(15);
                 }
@@ -613,7 +617,7 @@ public final class ClientSmoke {
                     KeyBindings.pollKeys();
                     require(mc.screen instanceof BackpackSettingsScreen, "open settings keybind from gameplay");
                     mc.options.guiScale().set(mc.getWindow().getHeight() < 580 ? 2 : 4);
-                    mc.resizeDisplay();
+                    mc.resizeGui();
                     next(10);
                 }
                 case 31 -> {
@@ -661,7 +665,7 @@ public final class ClientSmoke {
     }
 
     private static ItemStack backpack(String name, int number, String title) {
-        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("sophisticatedbackpacks", name)));
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("sophisticatedbackpacks", name)));
         BackpackWrapper.fromStack(stack).setContentsUuid(new UUID(42, number));
         BackpackWrapper.fromStack(stack).setColors(number * 0x223344, 0xDDAA33);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(title));
@@ -683,7 +687,7 @@ public final class ClientSmoke {
     }
 
     private static ItemStack uninitializedBackpack(String name) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("sophisticatedbackpacks", name)));
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("sophisticatedbackpacks", name)));
     }
 
     private static boolean hasLinkedStorageComponent() {
@@ -709,12 +713,12 @@ public final class ClientSmoke {
 
     private static ItemStack linkExistingSecondary(ServerPlayer player, ItemStack primary, ItemStack secondary) {
         try {
-            ItemStack linker = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("sophisticatedcore", "ender_linker")));
+            ItemStack linker = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("sophisticatedcore", "ender_linker")));
             Class<?> svcCls = Class.forName("net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageService");
             java.lang.reflect.Method linkMethod = svcCls.getMethod("link", net.minecraft.server.level.ServerLevel.class, ItemStack.class, ItemStack.class);
-            boolean linkedPrimary = (boolean) linkMethod.invoke(null, player.serverLevel(), linker, primary);
+            boolean linkedPrimary = Boolean.TRUE.equals(linkMethod.invoke(null, player.level(), linker, primary));
             require(linkedPrimary, "LinkedStorageService.link bound primary backpack cleanly");
-            boolean linkedSecondary = (boolean) linkMethod.invoke(null, player.serverLevel(), linker, secondary);
+            boolean linkedSecondary = Boolean.TRUE.equals(linkMethod.invoke(null, player.level(), linker, secondary));
             require(linkedSecondary, "LinkedStorageService.link bound secondary backpack cleanly");
             require(LinkedStorageAccess.readEndpointUuid(primary).isPresent()
                             && LinkedStorageAccess.readEndpointUuid(secondary).isPresent(),
@@ -785,87 +789,51 @@ public final class ClientSmoke {
     }
 
     private static int countBackpackButtons(Screen screen) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.countBackpackButtons(screen)
-                : LtSmokeHelper.countBackpackButtons(screen);
+        return ModTabsSmokeHelper.countBackpackButtons(screen);
     }
 
     private static boolean hasNativeDuplicate(Screen screen) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.hasNativeDuplicate(screen)
-                : LtSmokeHelper.hasNativeDuplicate(screen);
+        return ModTabsSmokeHelper.hasNativeDuplicate(screen);
     }
 
     private static boolean hasSettingsTab(Screen screen) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.hasSettingsTab(screen)
-                : LtSmokeHelper.hasSettingsTab(screen);
+        return ModTabsSmokeHelper.hasSettingsTab(screen);
     }
 
     private static boolean hasAnyTabButton(Screen screen) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.hasAnyTabButton(screen)
-                : LtSmokeHelper.hasAnyTabButton(screen);
+        return ModTabsSmokeHelper.hasAnyTabButton(screen);
     }
 
     private static boolean hasNextPageButton(Screen screen) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.hasNextPageButton(screen)
-                : LtSmokeHelper.hasNextPageButton(screen);
+        return ModTabsSmokeHelper.hasNextPageButton(screen);
     }
 
     private static void nextPage(Screen screen) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.nextPage(screen);
-        } else {
-            LtSmokeHelper.nextPage(screen);
-        }
+        ModTabsSmokeHelper.nextPage(screen);
     }
 
     private static void openTab(net.minecraft.world.entity.player.Player player, int index) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.openBackpackTab(player, index);
-        } else {
-            LtSmokeHelper.openBackpackTab(player, index);
-        }
+        ModTabsSmokeHelper.openBackpackTab(player, index);
     }
 
     private static boolean isTabActive(Screen screen, net.minecraft.world.entity.player.Player player, int index) {
-        return HostManager.activeHost() == HostKind.MOD_TABS
-                ? ModTabsSmokeHelper.isBackpackTabActive(screen, player, index)
-                : LtSmokeHelper.isBackpackTabActive(screen, index);
+        return ModTabsSmokeHelper.isBackpackTabActive(screen, player, index);
     }
 
     private static void openSettings(net.minecraft.world.entity.player.Player player) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.openSettings(player);
-        } else {
-            LtSmokeHelper.openSettings(player);
-        }
+        ModTabsSmokeHelper.openSettings(player);
     }
 
     private static void rightClickFirstTab(Screen screen) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.rightClickFirstBackpackTab(screen);
-        } else {
-            LtSmokeHelper.rightClickFirstBackpackTab(screen);
-        }
+        ModTabsSmokeHelper.rightClickFirstBackpackTab(screen);
     }
 
     private static void registerSecondaryScreen(Class<? extends Screen> cls) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.registerSecondaryScreen(cls);
-        } else {
-            LtSmokeHelper.registerSecondaryScreen(cls);
-        }
+        ModTabsSmokeHelper.registerSecondaryScreen(cls);
     }
 
     private static void exerciseDrag(Minecraft mc, boolean expectLastGlobal) {
-        if (HostManager.activeHost() == HostKind.MOD_TABS) {
-            ModTabsSmokeHelper.dragFirstBeyondLast(mc, expectLastGlobal);
-        } else {
-            LtSmokeHelper.dragFirstBeyondLast(mc, expectLastGlobal);
-        }
+        ModTabsSmokeHelper.dragFirstBeyondLast(mc, expectLastGlobal);
     }
 
     private static ServerPlayer serverPlayer() {
@@ -891,9 +859,13 @@ public final class ClientSmoke {
         Minecraft mc = Minecraft.getInstance();
         Path dir = mc.gameDirectory.toPath().resolve("screenshots");
         Files.createDirectories(dir);
-        try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            image.writeToFile(dir.resolve(name + ".png"));
-        }
+        Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> {
+            try (image) {
+                image.writeToFile(dir.resolve(name + ".png"));
+            } catch (Exception e) {
+                LOG.warn("Screenshot write failed for {}: {}", name, e.toString());
+            }
+        });
     }
 
     private static final class RegisteredScreen extends Screen {
@@ -913,8 +885,5 @@ public final class ClientSmoke {
         private DummyContainerScreen(Inventory inventory) {
             super(ChestMenu.threeRows(99, inventory), inventory, Component.literal("Dummy Container"));
         }
-
-        @Override
-        protected void renderBg(GuiGraphics gui, float partialTick, int mouseX, int mouseY) {}
     }
 }

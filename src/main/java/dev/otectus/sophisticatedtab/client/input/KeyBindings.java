@@ -11,35 +11,36 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-// Keybinds registered on the mod bus. In-world presses are polled from
-// ClientBootstrap's tick listener; in-screen presses of OPEN_SETTINGS and
-// TOGGLE_SETTINGS_TAB are handled via ScreenEvent.KeyPressed.Pre because
-// vanilla KeyboardHandler skips KeyMapping.click() whenever mc.screen != null.
 public final class KeyBindings {
 
     private static final String SC_TEXT_BOX_CLASS =
             "net.p3pp3rf1y.sophisticatedcore.client.gui.controls.TextBox";
 
+    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
+            Identifier.fromNamespaceAndPath("sophisticatedtab", "main"));
+
     public static final KeyMapping OPEN_SETTINGS = new KeyMapping(
             "key.sophisticatedtab.openSettings",
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
-            "key.categories.sophisticatedtab");
+            CATEGORY);
 
     public static final KeyMapping TOGGLE_SETTINGS_TAB = new KeyMapping(
             "key.sophisticatedtab.toggleSettingsTab",
             InputConstants.Type.KEYSYM,
             InputConstants.UNKNOWN.getValue(),
-            "key.categories.sophisticatedtab");
+            CATEGORY);
 
     private KeyBindings() {}
 
     @SubscribeEvent
     public static void onRegister(RegisterKeyMappingsEvent event) {
+        event.registerCategory(CATEGORY);
         event.register(OPEN_SETTINGS);
         event.register(TOGGLE_SETTINGS_TAB);
     }
@@ -66,7 +67,7 @@ public final class KeyBindings {
         if (mc.player == null) {
             return;
         }
-        InputConstants.Key key = InputConstants.getKey(event.getKeyCode(), event.getScanCode());
+        InputConstants.Key key = InputConstants.getKey(event.getKeyEvent());
         Screen screen = event.getScreen();
         if (!OPEN_SETTINGS.isUnbound() && OPEN_SETTINGS.isActiveAndMatches(key)) {
             if (screen instanceof BackpackSettingsScreen settingsScreen) {

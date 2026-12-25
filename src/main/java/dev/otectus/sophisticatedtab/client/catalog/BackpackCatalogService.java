@@ -161,7 +161,7 @@ public final class BackpackCatalogService {
             }
             return Optional.of(new StorageLayout(
                     wrapper.getNumberOfSlotRows(),
-                    wrapper.getInventoryHandler().getSlots(),
+                    wrapper.getInventoryHandler().size(),
                     wrapper.getColumnsTaken()));
         } catch (RuntimeException e) {
             return Optional.empty();

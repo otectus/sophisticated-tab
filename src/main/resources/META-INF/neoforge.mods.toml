@@ -11,7 +11,7 @@ authors="${mod_authors}"
 description='''
 ${mod_description}
 '''
-
+displayTest="IGNORE_SERVER_VERSION"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
@@ -38,13 +38,6 @@ ${mod_description}
     modId="sophisticatedcore"
     type="required"
     versionRange="[${sophisticatedcore_min_version},)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="legendarytabs"
-    type="optional"
-    versionRange="[${legendarytabs_min_version},)"
     ordering="AFTER"
     side="CLIENT"
 

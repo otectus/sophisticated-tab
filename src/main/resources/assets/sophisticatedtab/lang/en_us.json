@@ -34,8 +34,9 @@
   "gui.sophisticatedtab.settings.empty": "No backpacks carried.",
 
   "key.categories.sophisticatedtab": "Sophisticated Tab",
+  "key.category.sophisticatedtab.main": "Sophisticated Tab",
   "key.sophisticatedtab.openSettings": "Open Tab Settings",
   "key.sophisticatedtab.toggleSettingsTab": "Show/Hide Settings Tab",
 
-  "message.sophisticatedtab.missing_host": "[Sophisticated Tab] No supported tab host mod (Legendary Tabs 2.0+ or Mod Tabs 2.7.0+) was detected. Install one tab host to enable backpack tabs."
+  "message.sophisticatedtab.missing_host": "[Sophisticated Tab] No supported tab host mod (Mod Tabs (Forked) 0.2.0+ with MidnightLib 1.9.3+) was detected. Install Mod Tabs (Forked) for NeoForge 26.1.2 to enable backpack tabs."
 }

@@ -13,7 +13,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -31,8 +31,8 @@ public final class GuiThemeLoader extends SimplePreparableReloadListener<GuiThem
 
     private static final Logger LOG = LoggerFactory.getLogger("sophisticatedtab/theme");
 
-    public static final ResourceLocation THEME_LOCATION =
-            ResourceLocation.fromNamespaceAndPath("sophisticatedtab", "gui/theme.json");
+    public static final Identifier THEME_LOCATION =
+            Identifier.fromNamespaceAndPath("sophisticatedtab", "gui/theme.json");
 
     @Override
     protected GuiTheme prepare(ResourceManager manager, ProfilerFiller profiler) {
@@ -97,12 +97,12 @@ public final class GuiThemeLoader extends SimplePreparableReloadListener<GuiThem
         return enabledPacks.contains(requiredId + ".zip");
     }
 
-    static GuiTheme.Sprite parseSprite(JsonObject json, ResourceLocation layerTexture, int[] layerSize) {
+    static GuiTheme.Sprite parseSprite(JsonObject json, Identifier layerTexture, int[] layerSize) {
         if (json.has("remove") && json.get("remove").getAsBoolean()) {
             return null;
         }
-        ResourceLocation texture = json.has("texture")
-                ? ResourceLocation.tryParse(json.get("texture").getAsString())
+        Identifier texture = json.has("texture")
+                ? Identifier.tryParse(json.get("texture").getAsString())
                 : layerTexture;
         if (texture == null) {
             throw new IllegalArgumentException("sprite has no valid texture and its layer sets none");
@@ -202,8 +202,8 @@ public final class GuiThemeLoader extends SimplePreparableReloadListener<GuiThem
             if (!conditionsPass(root, enabledPacks, modLoaded)) {
                 return;
             }
-            ResourceLocation layerTexture = root.has("texture") && root.get("texture").isJsonPrimitive()
-                    ? ResourceLocation.tryParse(root.get("texture").getAsString())
+            Identifier layerTexture = root.has("texture") && root.get("texture").isJsonPrimitive()
+                    ? Identifier.tryParse(root.get("texture").getAsString())
                     : null;
             int[] layerSize = new int[] { 256, 256 };
             try {

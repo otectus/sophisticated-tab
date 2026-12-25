@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
 import dev.otectus.sophisticatedtab.client.backpack.BackpackOpenCoordinator;
 import dev.otectus.sophisticatedtab.client.catalog.BackpackCatalogService;
 import dev.otectus.sophisticatedtab.client.catalog.BackpackEntry;
@@ -16,7 +14,7 @@ import dev.otectus.sophisticatedtab.client.gui.SettingsTabContextMenu;
 import dev.otectus.sophisticatedtab.client.prefs.BackpackTabPreferences;
 import dev.otectus.sophisticatedtab.client.util.OrderMath;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.Player;
@@ -221,7 +219,6 @@ public final class ModTabsInteractionHandler {
         visibleSnapshot = uuids;
         slotSnapshot = snapshotSlots(screen);
 
-        // If unidentified, allow click/long-press cleanly while skipping drag commit.
         if (uuids.get(idx) == null) {
             slotSnapshot = List.of();
         }
@@ -267,7 +264,7 @@ public final class ModTabsInteractionHandler {
         }
     }
 
-    private static void renderLongPressCue(GuiGraphics gui, TabButton button, float progress) {
+    private static void renderLongPressCue(GuiGraphicsExtractor gui, TabButton button, float progress) {
         double localCenterX = renderedX(button) + renderedWidth(button) / 2.0;
         double localCenterY = renderedY(button) + renderedHeight(button) / 2.0;
         double[] screenCenter = toScreenPoint(localCenterX, localCenterY);
@@ -276,23 +273,17 @@ public final class ModTabsInteractionHandler {
         int x0 = (int) Math.round(screenCenter[0]) - barW / 2;
         int y0 = (int) Math.round(screenCenter[1]) - barH / 2;
         int fillW = Math.max(1, Math.round(barW * progress));
-        gui.pose().pushPose();
-        gui.pose().translate(0, 0, 250);
+        gui.nextStratum();
         gui.fill(x0 - 1, y0 - 1, x0 + barW + 1, y0 + barH + 1, LONG_PRESS_BG_COLOR);
         gui.fill(x0, y0, x0 + fillW, y0 + barH, LONG_PRESS_FILL_COLOR);
-        gui.pose().popPose();
     }
 
-    private static void renderDragOverlay(GuiGraphics gui, double mx, double my, double localMouseX) {
+    private static void renderDragOverlay(GuiGraphicsExtractor gui, double mx, double my, double localMouseX) {
         if (armedEntry == null) {
             return;
         }
-        gui.pose().pushPose();
-        gui.pose().translate(0, 0, 200);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 0.6f);
-        gui.renderItem(armedEntry.icon(), (int) mx - 8, (int) my - 8);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        gui.pose().popPose();
+        gui.nextStratum();
+        gui.item(armedEntry.icon(), (int) mx - 8, (int) my - 8);
 
         if (slotSnapshot.isEmpty()) {
             return;
@@ -320,16 +311,15 @@ public final class ModTabsInteractionHandler {
         }
 
         float rotation = TabsMenu.currentEffectiveRotation();
-        gui.pose().pushPose();
-        gui.pose().translate(0, 0, 200);
+        gui.pose().pushMatrix();
         if (rotation != 0.0f) {
             double[] center = TabsMenu.barCenter();
-            gui.pose().translate(center[0], center[1], 0.0);
-            gui.pose().mulPose(Axis.ZP.rotationDegrees(rotation));
-            gui.pose().translate(-center[0], -center[1], 0.0);
+            gui.pose().translate((float) center[0], (float) center[1]);
+            gui.pose().rotate((float) Math.toRadians(rotation));
+            gui.pose().translate((float) -center[0], (float) -center[1]);
         }
         gui.fill(boundaryX, top, boundaryX + DROP_INDICATOR_WIDTH, bottom, DROP_INDICATOR_COLOR);
-        gui.pose().popPose();
+        gui.pose().popMatrix();
     }
 
     public record TabHit(ModTabsBackpackTab tab, TabButton button, int anchorX, int anchorY) {}
@@ -418,12 +408,12 @@ public final class ModTabsInteractionHandler {
     }
 
     private static int renderedWidth(TabButton button) {
-        int w = TabsMenu.tabWidth(button.isFeatured());
+        int w = TabsMenu.effectiveTabWidth();
         return w > 0 ? w : button.getWidth();
     }
 
     private static int renderedHeight(TabButton button) {
-        int h = TabsMenu.tabHeight(button.isFeatured());
+        int h = TabsMenu.effectiveTabHeight();
         return h > 0 ? h : button.getHeight();
     }
 

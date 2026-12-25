@@ -2,7 +2,6 @@ package dev.otectus.sophisticatedtab.client;
 
 import dev.otectus.sophisticatedtab.client.backpack.BackpackOpenCoordinator;
 import dev.otectus.sophisticatedtab.client.catalog.BackpackCatalogService;
-import dev.otectus.sophisticatedtab.client.compat.legendarytabs.LegendaryTabsHost;
 import dev.otectus.sophisticatedtab.client.compat.modtabs.ModTabsHost;
 import dev.otectus.sophisticatedtab.client.gui.BackpackSettingsScreen;
 import dev.otectus.sophisticatedtab.client.gui.theme.GuiThemeLoader;
@@ -12,22 +11,23 @@ import dev.otectus.sophisticatedtab.client.host.HostSelector;
 import dev.otectus.sophisticatedtab.client.input.KeyBindings;
 import dev.otectus.sophisticatedtab.client.prefs.PreferencesStorage;
 import dev.otectus.sophisticatedtab.client.prefs.ProfileResolver;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Physical-client setup entrypoint. Deliberately imports zero optional-host
- * types so the unselected (or absent) host's classes are never loaded.
+ * Physical-client setup entrypoint for NeoForge 26.1.2. Deliberately imports zero
+ * optional-host types so absent host classes are never loaded in dormant mode.
  */
 public final class ClientBootstrap {
     private static final Logger LOG = LoggerFactory.getLogger("sophisticatedtab");
@@ -45,12 +45,14 @@ public final class ClientBootstrap {
                     return new BackpackSettingsScreen(parent);
                 });
         modBus.addListener(ClientBootstrap::onClientSetup);
-        modBus.addListener(ClientBootstrap::onRegisterReloadListeners);
+        modBus.addListener(ClientBootstrap::onAddReloadListeners);
         modBus.register(KeyBindings.class);
     }
 
-    public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new GuiThemeLoader());
+    public static void onAddReloadListeners(AddClientReloadListenersEvent event) {
+        event.addListener(
+                Identifier.fromNamespaceAndPath("sophisticatedtab", "gui_theme"),
+                new GuiThemeLoader());
     }
 
     public static void onClientSetup(FMLClientSetupEvent event) {
@@ -61,15 +63,13 @@ public final class ClientBootstrap {
             return;
         }
 
-        boolean hasLegendaryTabs = mods.isLoaded("legendarytabs");
         boolean hasModTabs = mods.isLoaded("modtabs");
         HostSelector.Selection selection = HostSelector.select(
-                hasLegendaryTabs, hasModTabs, System.getProperty("sophisticatedtab.host"));
+                false, hasModTabs, System.getProperty("sophisticatedtab.host"));
 
-        if (selection.bothPresent()) {
-            LOG.warn(selection.detail());
-        } else if (selection.selected() == HostKind.NONE) {
-            LOG.warn("{} Install either Legendary Tabs or Mod Tabs to display backpack tabs.", selection.detail());
+        if (selection.selected() == HostKind.NONE) {
+            LOG.warn("{} Install Mod Tabs (Forked) 0.2.0+ (with MidnightLib 1.9.3+) to display backpack tabs.",
+                    selection.detail());
             HostManager.markMissingHostNoticePending();
         } else {
             LOG.info(selection.detail());
@@ -81,10 +81,10 @@ public final class ClientBootstrap {
         NeoForge.EVENT_BUS.register(ClientBootstrap.class);
         NeoForge.EVENT_BUS.addListener(KeyBindings::onScreenKeyPressedPre);
 
-        switch (selection.selected()) {
-            case LEGENDARY_TABS -> LegendaryTabsHost.install(event);
-            case MOD_TABS -> ModTabsHost.install(event);
-            case NONE -> HostManager.setActiveHost(HostKind.NONE, null);
+        if (selection.selected() == HostKind.MOD_TABS) {
+            ModTabsHost.install(event);
+        } else {
+            HostManager.setActiveHost(HostKind.NONE, null);
         }
     }
 

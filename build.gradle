@@ -14,7 +14,7 @@ base {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
 
@@ -29,7 +29,7 @@ sourceSets {
 }
 configurations.smokeRuntimeOnly.extendsFrom(configurations.runtimeOnly)
 
-def runtimeHost = providers.gradleProperty('sophisticatedtab.host').getOrElse('legendarytabs')
+def runtimeHost = providers.gradleProperty('sophisticatedtab.host').getOrElse('modtabs')
 def runtimeModDirectory = providers.gradleProperty('sophisticatedtab.runtimeModDirectory')
 def smokeProfile = providers.gradleProperty('sophisticatedtab.smokeProfile').orNull
 def clientSmokeDir = smokeProfile ? file("run/smoke-${smokeProfile}") : file('run/clientSmoke')
@@ -48,6 +48,9 @@ neoForge {
     runs {
         configureEach {
             systemProperty 'forge.logging.console.level', 'info'
+            // Mod Tabs (Forked) 0.2.0 retains @OnlyIn on its public TabBase API classes, which triggers
+            // NeoForge's dev-only (!FMLEnvironment.isProduction()) OnlyInWarningsHandler warning screen.
+            systemProperty 'neoforge.warnings.onlyin.hide', 'true'
             if (hostOverride) {
                 systemProperty 'sophisticatedtab.host', hostOverride
             }
@@ -111,8 +114,7 @@ configurations {
 }
 
 dependencies {
-    compileOnly "curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}"
-    compileOnly "curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}"
+    compileOnly "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
     compileOnly "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
     compileOnly "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
 
@@ -122,20 +124,12 @@ dependencies {
             exclude 'sophisticatedtab-*.jar'
         }
     } else if (!providers.gradleProperty('sophisticatedtab.serverIsolation').map { it.toBoolean() }.getOrElse(false)) {
-        if (runtimeHost == 'legendarytabs' || runtimeHost == 'both') {
-            runtimeOnly "curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}"
-        }
         if (runtimeHost == 'modtabs' || runtimeHost == 'both') {
-            runtimeOnly "curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}"
+            runtimeOnly "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
             runtimeOnly "maven.modrinth:midnightlib:${midnightlib_modrinth_version}"
         }
-        if (providers.gradleProperty('sophisticatedtab.legacyRuntime').map { it.toBoolean() }.getOrElse(false)) {
-            runtimeOnly 'curse.maven:sophisticated-backpacks-422301:8687841'
-            runtimeOnly 'curse.maven:sophisticated-core-618298:8687802'
-        } else {
-            runtimeOnly "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
-            runtimeOnly "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
-        }
+        runtimeOnly "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
+        runtimeOnly "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
     }
 
     if (packagedJar) {
@@ -146,8 +140,7 @@ dependencies {
         smokeRuntimeOnly files(releaseJar)
     }
 
-    modVerification "curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}"
-    modVerification "curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}"
+    modVerification "curse.maven:mod-tabs-forked-${modtabs_curse_project}:${modtabs_curse_file}"
     modVerification "maven.modrinth:midnightlib:${midnightlib_modrinth_version}"
     modVerification "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
     modVerification "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
@@ -181,8 +174,6 @@ tasks.named('processResources', ProcessResources).configure {
             mod_version                             : mod_version,
             mod_authors                             : mod_authors,
             mod_description                         : mod_description,
-            legendarytabs_expected_version          : legendarytabs_expected_version,
-            legendarytabs_min_version               : legendarytabs_min_version,
             modtabs_expected_version                : modtabs_expected_version,
             modtabs_min_version                     : modtabs_min_version,
             sophisticatedbackpacks_expected_version : sophisticatedbackpacks_expected_version,
@@ -223,7 +214,6 @@ tasks.register('verifyModDependencies') {
     description = 'Asserts resolved upstream mod jars report the versions declared in gradle.properties.'
 
     def expected = [
-            legendarytabs         : legendarytabs_expected_version,
             modtabs               : modtabs_expected_version,
             midnightlib           : midnightlib_expected_version,
             sophisticatedbackpacks: sophisticatedbackpacks_expected_version,
@@ -262,7 +252,7 @@ tasks.register('verifyModDependencies') {
         }
         if (!problems.isEmpty()) {
             throw new GradleException("Upstream dependency version mismatch:\n" + problems.join('\n')
-                    + "\nUpdate gradle.properties (both the Curse file id and the *_expected_version) together.")
+                    + "\nUpdate gradle.properties (both the artifact id and the *_expected_version) together.")
         }
 
         def report = outputs.files.singleFile
@@ -319,8 +309,7 @@ tasks.register('verifyJarContents') {
             throw new GradleException("Unexpected upstream, Forge or test content in release jar: ${forbidden}")
         }
         def strays = names.findAll {
-            it.startsWith('dev/otectus/') && it.endsWith('.class') &&
-                    !it.startsWith('dev/otectus/sophisticatedtab/')
+            it.endsWith('.class') && (!it.startsWith('dev/otectus/sophisticatedtab/') || it.contains('/smoke/'))
         }
         if (!strays.isEmpty()) {
             throw new GradleException("Unexpected classes in jar: ${strays}")
@@ -367,5 +356,6 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 25
     options.compilerArgs << '-Xlint:all,-processing,-serial' << '-Xmaxwarns' << '200'
 }

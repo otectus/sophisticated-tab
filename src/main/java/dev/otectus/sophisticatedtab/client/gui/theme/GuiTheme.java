@@ -4,9 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /**
  * Immutable, resource-pack-driven GUI theme: named nine-slice and glyph sprites
@@ -14,8 +14,8 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class GuiTheme {
 
-    public static final ResourceLocation DEFAULT_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("sophisticatedtab", "textures/gui/settings_screen.png");
+    public static final Identifier DEFAULT_TEXTURE =
+            Identifier.fromNamespaceAndPath("sophisticatedtab", "textures/gui/settings_screen.png");
 
     private static final Map<String, String> ALIASES = Map.ofEntries(
             Map.entry("context_panel", "panel"),
@@ -31,7 +31,7 @@ public final class GuiTheme {
     );
 
     public record Sprite(
-            ResourceLocation texture,
+            Identifier texture,
             int textureWidth,
             int textureHeight,
             int u,
@@ -113,13 +113,11 @@ public final class GuiTheme {
         return colors;
     }
 
-    public boolean draw(GuiGraphics g, String name, int x, int y, int w, int h) {
+    public boolean draw(GuiGraphicsExtractor g, String name, int x, int y, int w, int h) {
         Sprite s = sprite(name);
         if (s == null || w <= 0 || h <= 0) {
             return false;
         }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
 
         int bl = s.borderLeft();
         int br = s.borderRight();
@@ -164,8 +162,9 @@ public final class GuiTheme {
                     drawTiledRect(g, s.texture(), dx[col], dy[row], dw[col], dh[row],
                             su[col], sv[row], sw[col], sh[row], s.textureWidth(), s.textureHeight());
                 } else {
-                    g.blit(s.texture(), dx[col], dy[row], dw[col], dh[row],
-                            (float) su[col], (float) sv[row], sw[col], sh[row], s.textureWidth(), s.textureHeight());
+                    g.blit(RenderPipelines.GUI_TEXTURED, s.texture(), dx[col], dy[row],
+                            (float) su[col], (float) sv[row], dw[col], dh[row],
+                            sw[col], sh[row], s.textureWidth(), s.textureHeight());
                 }
             }
         }
@@ -173,8 +172,8 @@ public final class GuiTheme {
     }
 
     private static void drawTiledRect(
-            GuiGraphics g,
-            ResourceLocation texture,
+            GuiGraphicsExtractor g,
+            Identifier texture,
             int destX,
             int destY,
             int destW,
@@ -189,21 +188,20 @@ public final class GuiTheme {
             int cw = Math.min(tileW, destW - ox);
             for (int oy = 0; oy < destH; oy += tileH) {
                 int ch = Math.min(tileH, destH - oy);
-                g.blit(texture, destX + ox, destY + oy, cw, ch,
+                g.blit(RenderPipelines.GUI_TEXTURED, texture, destX + ox, destY + oy,
                         (float) u, (float) v, cw, ch, texW, texH);
             }
         }
     }
 
-    public boolean drawNatural(GuiGraphics g, String name, int x, int y) {
+    public boolean drawNatural(GuiGraphicsExtractor g, String name, int x, int y) {
         Sprite s = sprite(name);
         if (s == null) {
             return false;
         }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.blit(s.texture(), x, y, s.width(), s.height(),
-                (float) s.u(), (float) s.v(), s.width(), s.height(), s.textureWidth(), s.textureHeight());
+        g.blit(RenderPipelines.GUI_TEXTURED, s.texture(), x, y,
+                (float) s.u(), (float) s.v(), s.width(), s.height(),
+                s.textureWidth(), s.textureHeight());
         return true;
     }
 

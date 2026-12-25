@@ -188,7 +188,7 @@ public final class BackpackDiscovery {
     }
 
     private static Integer readSavedInventorySlots(ItemStack stack) {
-        Integer saved = stack.get(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS);
+        Integer saved = stack.get(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS.get());
         return saved != null && saved > 0 ? saved : null;
     }
 

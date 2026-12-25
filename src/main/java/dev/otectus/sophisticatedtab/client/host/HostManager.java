@@ -56,6 +56,6 @@ public final class HostManager {
         }
         missingHostNoticeShown = true;
         missingHostNoticePending = false;
-        mc.player.displayClientMessage(Component.translatable("message.sophisticatedtab.missing_host"), false);
+        mc.player.sendSystemMessage(Component.translatable("message.sophisticatedtab.missing_host"));
     }
 }

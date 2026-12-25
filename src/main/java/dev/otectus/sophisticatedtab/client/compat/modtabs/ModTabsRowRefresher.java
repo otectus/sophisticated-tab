@@ -27,6 +27,8 @@ public final class ModTabsRowRefresher {
     private static boolean forceRefresh;
     private static boolean recoveringStalePage;
     private static boolean warned;
+    private static java.lang.reflect.Method rebuildWidgetsMethod;
+    private static boolean rebuildWidgetsFailed;
 
     private ModTabsRowRefresher() {}
 
@@ -39,7 +41,7 @@ public final class ModTabsRowRefresher {
         primed = false;
         BackpackOpenCoordinator.normalizeInventoryMenuIfStale();
         Screen screen = event.getScreen();
-        if (screen == null || !TabsMenu.hasTabsForScreen(screen)) {
+        if (screen == null || !TabsMenu.hasTabsForScreen(screen.getClass())) {
             return;
         }
         Player player = Minecraft.getInstance().player;
@@ -51,8 +53,7 @@ public final class ModTabsRowRefresher {
                 TabsMenu.clearTabScreenTracking();
                 recoveringStalePage = true;
                 try {
-                    Minecraft mc = Minecraft.getInstance();
-                    screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    rebuildScreenInPlace(screen);
                 } finally {
                     recoveringStalePage = false;
                 }
@@ -66,15 +67,12 @@ public final class ModTabsRowRefresher {
         }
     }
 
-    /**
-     * Guards against Mod Tabs keeping a stale {@code preservedStartTabIndex} after the
-     * enabled tab count shrinks below a single page or below the preserved offset.
-     */
     private static boolean shouldResetStalePage(Screen screen) {
         if (!TabsMenu.wasScreenOpenedViaTab()) {
             return false;
         }
-        int enabledCount = TabsMenu.getEnabledTabs().size();
+        var enabled = TabsMenu.getEnabledTabs();
+        int enabledCount = enabled == null ? 0 : enabled.size();
         if (enabledCount <= 0) {
             return false;
         }
@@ -116,7 +114,7 @@ public final class ModTabsRowRefresher {
         if (ModTabsInteractionHandler.gestureActive()) {
             return;
         }
-        if (!TabsMenu.hasTabsForScreen(screen)) {
+        if (!TabsMenu.hasTabsForScreen(screen.getClass())) {
             return;
         }
 
@@ -132,7 +130,32 @@ public final class ModTabsRowRefresher {
 
         lastSignature = signature;
         forceRefresh = false;
-        screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+        rebuildScreenInPlace(screen);
+    }
+
+    /**
+     * Rebuilds {@code screen}'s widget list in place via {@code Screen#rebuildWidgets()} (which calls
+     * {@code clearWidgets()}, {@code init()}, and fires {@code ScreenEvent.Init.Pre}/{@code Post})
+     * without invoking {@code Screen#removed()} or leaving prior widgets stacked in {@code children()}.
+     */
+    public static void rebuildScreenInPlace(Screen screen) {
+        if (screen == null) {
+            return;
+        }
+        if (!rebuildWidgetsFailed) {
+            try {
+                if (rebuildWidgetsMethod == null) {
+                    java.lang.reflect.Method m = Screen.class.getDeclaredMethod("rebuildWidgets");
+                    m.setAccessible(true);
+                    rebuildWidgetsMethod = m;
+                }
+                rebuildWidgetsMethod.invoke(screen);
+                return;
+            } catch (ReflectiveOperationException e) {
+                rebuildWidgetsFailed = true;
+            }
+        }
+        TabsMenu.reinitCurrentScreen();
     }
 
     private static void warnOnce(Throwable e) {

@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.BackpackOpenPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,11 +71,6 @@ public final class BackpackOpenCoordinator {
         mc.setScreen(new InventoryScreen(player));
     }
 
-    /**
-     * Detaches any open server container menu (such as a backpack GUI) before opening a
-     * standalone client screen (e.g. {@code BackpackSettingsScreen}) that may navigate to other
-     * container screens via top tabs.
-     */
     public static void prepareForStandaloneScreen() {
         lastOpenedTarget = null;
         Minecraft mc = Minecraft.getInstance();
@@ -86,11 +81,6 @@ public final class BackpackOpenCoordinator {
         closeQuietly(lp);
     }
 
-    /**
-     * Reconciles client {@code containerMenu} after a third-party tab (such as Mod Tabs'
-     * {@code InventoryTab}) opens {@link InventoryScreen} without resetting
-     * {@code lp.containerMenu} back to {@code lp.inventoryMenu}.
-     */
     public static void normalizeInventoryMenuIfStale() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer lp = mc.player;
@@ -116,7 +106,7 @@ public final class BackpackOpenCoordinator {
     }
 
     private static void sendOpen(int slot, String identifier, String handlerName) {
-        PacketDistributor.sendToServer(new BackpackOpenPayload(slot, identifier, handlerName));
+        ClientPacketDistributor.sendToServer(new BackpackOpenPayload(slot, identifier, handlerName));
     }
 
     private static boolean hasNonEmptyCraftingState(InventoryMenu inv) {
