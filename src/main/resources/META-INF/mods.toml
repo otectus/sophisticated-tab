@@ -28,15 +28,29 @@ displayTest="IGNORE_SERVER_VERSION"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="legendarytabs"
+    modId="sophisticatedbackpacks"
     mandatory=true
-    versionRange="[1.20.1-1.0.0,)"
+    versionRange="[${sophisticatedbackpacks_min_version},)"
     ordering="AFTER"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
-    modId="sophisticatedbackpacks"
+    modId="sophisticatedcore"
     mandatory=true
-    versionRange="[1.20.1-3.20.0,)"
+    versionRange="[${sophisticatedcore_min_version},)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="legendarytabs"
+    mandatory=false
+    versionRange="[${legendarytabs_min_version},)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="modtabs"
+    mandatory=false
+    versionRange="[${modtabs_min_version},)"
     ordering="AFTER"
     side="CLIENT"

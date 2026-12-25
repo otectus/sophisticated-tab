@@ -29,12 +29,19 @@ forge-*-changelog.txt
 # Local IDE workspace artifacts
 *.bak
 *.swp
+*.log
+logs/
+
+# Nested multi-loader branch working copies
+/neoforge-1.21.1/
+/neoforge-26.1.2/
+/neoforge-26.2/
 
 # .tools/ holds local helper scripts and reference artifacts. We commit the
-# generator script but exclude the rest (LegendaryTabs atlas copy used as
-# input, throwaway investigation scripts, preview PNGs).
+# generator scripts but exclude the rest (__pycache__, scratch PNGs, etc.).
 .tools/*
-!.tools/generate_tab_chrome.py
+!.tools/generate_tab_icons.py
+!.tools/generate_settings_gui.py
 
 # Claude Code session artifacts (isolated worktrees, local config).
 .claude/

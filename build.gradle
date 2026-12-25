@@ -1,8 +1,9 @@
 plugins {
     id 'eclipse'
     id 'idea'
+    id 'java-library'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'net.minecraftforge.gradle' version "${forgegradle_version}"
 }
 
 group = mod_group_id
@@ -14,7 +15,28 @@ base {
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
+    withSourcesJar()
 }
+
+def runtimeHost = providers.gradleProperty('sophisticatedtab.host').getOrElse('legendarytabs')
+def runtimeModDirectory = providers.gradleProperty('sophisticatedtab.runtimeModDirectory')
+def smokeProfile = providers.gradleProperty('sophisticatedtab.smokeProfile').orNull
+def clientSmokeDir = smokeProfile ? project.file("run/smoke-${smokeProfile}") : project.file('run/clientSmoke')
+def hostOverride = providers.gradleProperty('sophisticatedtab.hostOverride').orNull
+def packagedJar = providers.gradleProperty('sophisticatedtab.packagedJar').map { it.toBoolean() }.getOrElse(false)
+def keepExistingPrefs = providers.gradleProperty('sophisticatedtab.keepExistingPrefs').map { it.toBoolean() }.getOrElse(false)
+
+sourceSets {
+    smoke {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        if (packagedJar) {
+            runtimeClasspath += sourceSets.main.runtimeClasspath - sourceSets.main.output
+        } else {
+            runtimeClasspath += sourceSets.main.output
+        }
+    }
+}
+configurations.smokeRuntimeOnly.extendsFrom(configurations.runtimeOnly)
 
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
@@ -22,24 +44,56 @@ minecraft {
 
     runs {
         configureEach {
-            workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
+            // Published dependency mixins name SRG members; development runs
+            // use official mappings and must remap those reference maps.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.absolutePath
+            if (hostOverride) {
+                property 'sophisticatedtab.host', hostOverride
+            }
+            if (keepExistingPrefs) {
+                property 'sophisticatedtab.keepExistingPrefs', 'true'
+            }
+            if (!packagedJar) {
+                mods {
+                    "${mod_id}" {
+                        source sourceSets.main
+                    }
                 }
             }
         }
 
-        client {}
+        // Separate working directories so client and server runs never fight over
+        // config, world and log files.
+        client {
+            workingDirectory project.file('run/client')
+        }
         server {
+            workingDirectory project.file('run/server')
             args '--nogui'
+        }
+        clientSmoke {
+            parent runs.client
+            workingDirectory clientSmokeDir
+            args '--username', 'ParityTest', '--width', '1280', '--height', '720'
+            mods { sophisticatedtab_smoke { source sourceSets.smoke } }
+        }
+        serverSmoke {
+            parent runs.server
+            workingDirectory project.file('run/serverSmoke')
+            mods { sophisticatedtab_smoke { source sourceSets.smoke } }
         }
     }
 }
 
 repositories {
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
     maven {
         name = 'MinecraftForge'
         url = 'https://maven.minecraftforge.net/'
@@ -51,42 +105,119 @@ repositories {
             includeGroup 'curse.maven'
         }
     }
-    mavenLocal()
+    mavenCentral()
+    // mavenLocal() is opt-in so clean checkouts resolve published artifacts deterministically.
+    if (runtimeModDirectory.isPresent()) {
+        flatDir {
+            dirs runtimeModDirectory.get()
+        }
+    }
+    if (packagedJar) {
+        flatDir {
+            dirs layout.buildDirectory.dir('libs').get().asFile
+        }
+    }
+    if (providers.gradleProperty('sophisticatedtab.useMavenLocal').getOrElse('false') == 'true') {
+        mavenLocal()
+    }
+}
+
+configurations {
+    // Raw (non-deobfuscated) copies of the upstream jars, used only by
+    // verifyModDependencies so it can read the original META-INF/mods.toml.
+    modVerification
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // Upstream mods are resolved either via the composite builds wired in
-    // settings.gradle (when ../LegendaryTabs and ../SophisticatedBackpacks
-    // exist) or via CurseMaven as a fallback. Both paths produce deobf jars.
     compileOnly fg.deobf("curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}")
-    runtimeOnly fg.deobf("curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}")
+    compileOnly fg.deobf("curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}")
+    compileOnly fg.deobf("maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}")
+    compileOnly fg.deobf("maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}")
 
-    compileOnly fg.deobf("curse.maven:sophisticated-backpacks-${sophisticatedbackpacks_curse_project}:${sophisticatedbackpacks_curse_file}")
-    runtimeOnly fg.deobf("curse.maven:sophisticated-backpacks-${sophisticatedbackpacks_curse_project}:${sophisticatedbackpacks_curse_file}")
+    if (runtimeModDirectory.isPresent()) {
+        fileTree(runtimeModDirectory.get()) {
+            include '*.jar'
+            exclude 'sophisticatedtab-*.jar'
+        }.files.each { jarFile ->
+            def base = jarFile.name.replaceAll(/\.jar$/, '')
+            runtimeOnly fg.deobf("local:${base}:${jarFile.length()}")
+        }
+    } else if (!providers.gradleProperty('sophisticatedtab.serverIsolation').map { it.toBoolean() }.getOrElse(false)) {
+        if (runtimeHost == 'legendarytabs' || runtimeHost == 'both') {
+            runtimeOnly fg.deobf("curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}")
+        }
+        if (runtimeHost == 'modtabs' || runtimeHost == 'both') {
+            runtimeOnly fg.deobf("curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}")
+            // MidnightLib 1.9.2 ships raw SRG @Inject targets without a Mixin refmap,
+            // which breaks ForgeGradle userdev (official mappings) unless 1.4.2+refmap is used.
+            if (providers.gradleProperty('sophisticatedtab.devMidnightLibRefmap').map { it.toBoolean() }.getOrElse(true)) {
+                runtimeOnly fg.deobf('maven.modrinth:midnightlib:UhRAdyzr')
+            } else {
+                runtimeOnly fg.deobf("curse.maven:midnightlib-${midnightlib_curse_project}:${midnightlib_curse_file}")
+            }
+        }
+        if (providers.gradleProperty('sophisticatedtab.legacyRuntime').map { it.toBoolean() }.getOrElse(false)) {
+            runtimeOnly fg.deobf('curse.maven:sophisticated-backpacks-422301:7414216')
+            runtimeOnly fg.deobf('curse.maven:sophisticated-core-618298:7455151')
+        } else {
+            runtimeOnly fg.deobf("maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}")
+            runtimeOnly fg.deobf("maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}")
+        }
+    }
 
-    // SophisticatedBackpacks depends on SophisticatedCore: IBackpackWrapper
-    // extends IStorageWrapper, SBPPacketHandler extends PacketHandler, and
-    // BackpackScreen extends StorageScreenBase — all defined in Core. We need
-    // it on the compile classpath, not just at runtime.
-    compileOnly fg.deobf("curse.maven:sophisticated-core-${sophisticatedcore_curse_project}:${sophisticatedcore_curse_file}")
-    runtimeOnly fg.deobf("curse.maven:sophisticated-core-${sophisticatedcore_curse_project}:${sophisticatedcore_curse_file}")
+    if (packagedJar) {
+        def releaseJar = layout.buildDirectory.file("libs/${mod_id}-${mod_version}.jar").get().asFile
+        if (!releaseJar.exists()) {
+            throw new GradleException("Missing release jar for packagedJar run: ${releaseJar}")
+        }
+        smokeRuntimeOnly fg.deobf("local:${mod_id}-${mod_version}:${releaseJar.length()}")
+    }
+
+    modVerification "curse.maven:legendarytabs-${legendarytabs_curse_project}:${legendarytabs_curse_file}"
+    modVerification "curse.maven:mod-tabs-${modtabs_curse_project}:${modtabs_curse_file}"
+    modVerification "curse.maven:midnightlib-${midnightlib_curse_project}:${midnightlib_curse_file}"
+    modVerification "maven.modrinth:sophisticated-backpacks:${sophisticatedbackpacks_modrinth_version}"
+    modVerification "maven.modrinth:sophisticated-core:${sophisticatedcore_modrinth_version}"
+
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation "org.junit.jupiter:junit-jupiter-api"
+    testImplementation "org.junit.jupiter:junit-jupiter-params"
+    testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testRuntimeOnly 'com.google.code.gson:gson:2.10.1'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
     def replaceProperties = [
-            minecraft_version       : minecraft_version,
-            minecraft_version_range : minecraft_version_range,
-            forge_version           : forge_version,
-            forge_version_range     : forge_version_range,
-            loader_version_range    : loader_version_range,
-            mod_id                  : mod_id,
-            mod_name                : mod_name,
-            mod_license             : mod_license,
-            mod_version             : mod_version,
-            mod_authors             : mod_authors,
-            mod_description         : mod_description,
+            minecraft_version                       : minecraft_version,
+            minecraft_version_range                 : minecraft_version_range,
+            forge_version                           : forge_version,
+            forge_version_range                     : forge_version_range,
+            loader_version_range                    : loader_version_range,
+            mod_id                                  : mod_id,
+            mod_name                                : mod_name,
+            mod_license                             : mod_license,
+            mod_version                             : mod_version,
+            mod_authors                             : mod_authors,
+            mod_description                         : mod_description,
+            legendarytabs_expected_version          : legendarytabs_expected_version,
+            legendarytabs_min_version               : legendarytabs_min_version,
+            modtabs_expected_version                : modtabs_expected_version,
+            modtabs_min_version                     : modtabs_min_version,
+            sophisticatedbackpacks_expected_version : sophisticatedbackpacks_expected_version,
+            sophisticatedbackpacks_min_version      : sophisticatedbackpacks_min_version,
+            sophisticatedcore_expected_version      : sophisticatedcore_expected_version,
+            sophisticatedcore_min_version           : sophisticatedcore_min_version,
     ]
     inputs.properties replaceProperties
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
@@ -105,22 +236,166 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Vendor'  : mod_authors,
         ])
     }
+    from(rootProject.file('LICENSE')) { into 'META-INF' }
+    from(rootProject.file('docs/attribution/LEGENDARYTABS-LICENSE')) { into 'META-INF' }
     finalizedBy 'reobfJar'
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    dirPermissions { unix(0755) }
+    filePermissions { unix(0644) }
+}
+
+tasks.register('verifyModDependencies') {
+    group = 'verification'
+    description = 'Asserts resolved upstream mod jars report the versions declared in gradle.properties.'
+
+    def expected = [
+            legendarytabs         : legendarytabs_expected_version,
+            modtabs               : modtabs_expected_version,
+            midnightlib           : midnightlib_expected_version,
+            sophisticatedbackpacks: sophisticatedbackpacks_expected_version,
+            sophisticatedcore     : sophisticatedcore_expected_version,
+    ]
+    def artifacts = configurations.modVerification
+    inputs.files(artifacts)
+    inputs.property('expected', expected)
+    outputs.file(layout.buildDirectory.file('reports/mod-dependencies.txt'))
+
+    doLast {
+        def found = [:]
+        artifacts.files.each { File jarFile ->
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                def entry = zip.getEntry('META-INF/mods.toml')
+                if (entry == null) {
+                    throw new GradleException("${jarFile.name} has no META-INF/mods.toml; cannot verify its version.")
+                }
+                def text = zip.getInputStream(entry).getText('UTF-8')
+                def ids = (text =~ /(?m)^\s*modId\s*=\s*"([^"]+)"/).collect { it[1] }
+                def versions = (text =~ /(?m)^\s*version\s*=\s*"([^"]+)"/).collect { it[1] }
+                if (!ids.isEmpty() && !versions.isEmpty()) {
+                    found[ids[0]] = versions[0]
+                }
+            }
+        }
+
+        def problems = []
+        expected.each { modId, want ->
+            def got = found[modId]
+            if (got == null) {
+                problems << "  ${modId}: expected ${want}, but no resolved jar declares that modId"
+            } else if (got != want) {
+                problems << "  ${modId}: expected ${want}, resolved jar declares ${got}"
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException("Upstream dependency version mismatch:\n" + problems.join('\n')
+                    + "\nUpdate gradle.properties (the Curse/Modrinth artifact id and *_expected_version) together.")
+        }
+
+        def report = outputs.files.singleFile
+        report.parentFile.mkdirs()
+        report.text = found.collect { k, v -> "${k}=${v}" }.join('\n') + '\n'
+        logger.lifecycle("Verified upstream dependency versions: ${found}")
+    }
+}
+
+tasks.register('verifyJarContents') {
+    group = 'verification'
+    description = 'Asserts the built jar contains all required metadata and assets.'
+    dependsOn tasks.named('jar'), tasks.named('reobfJar')
+
+    def required = [
+            'META-INF/mods.toml',
+            'META-INF/LICENSE',
+            'META-INF/LEGENDARYTABS-LICENSE',
+            'pack.mcmeta',
+            'assets/sophisticatedtab/lang/en_us.json',
+            'assets/sophisticatedtab/gui/theme.json',
+            'assets/sophisticatedtab/textures/gui/settings.png',
+            'assets/sophisticatedtab/textures/gui/settings_screen.png',
+            'assets/sophisticatedtab/textures/gui/blank_icon.png',
+            'dev/otectus/sophisticatedtab/SophisticatedTab.class',
+    ]
+    def jarProvider = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(jarProvider)
+    inputs.property('required', required)
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def jarFile = jarProvider.get().asFile
+        def names
+        def tomlText
+        def mcmetaText
+        new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+            names = zip.entries().collect { it.name } as Set
+            tomlText = zip.getInputStream(zip.getEntry('META-INF/mods.toml')).getText('UTF-8')
+            mcmetaText = zip.getInputStream(zip.getEntry('pack.mcmeta')).getText('UTF-8')
+        }
+        def missing = required.findAll { !names.contains(it) }
+        if (!missing.isEmpty()) {
+            throw new GradleException("${jarFile.name} is missing required entries:\n  " + missing.join('\n  '))
+        }
+        if (tomlText.contains('${') || mcmetaText.contains('${')) {
+            throw new GradleException("${jarFile.name} contains unexpanded template placeholders.")
+        }
+        def forbidden = names.findAll {
+            it == 'META-INF/neoforge.mods.toml' || it.startsWith('sfiomn/') ||
+                    it.startsWith('vodmordia/') || it.startsWith('net/p3pp3rf1y/') || it.contains('/smoke/')
+        }
+        if (!forbidden.isEmpty()) {
+            throw new GradleException("Unexpected upstream, NeoForge or test content in release jar: ${forbidden}")
+        }
+        def strays = names.findAll {
+            it.endsWith('.class') && (!it.startsWith('dev/otectus/sophisticatedtab/') || it.contains('/smoke/'))
+        }
+        if (!strays.isEmpty()) {
+            throw new GradleException("Unexpected classes in jar: ${strays}")
+        }
+        logger.lifecycle("Verified ${jarFile.name}: ${names.size()} entries, all required resources present.")
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn 'verifyModDependencies'
+}
+
+tasks.named('build').configure {
+    dependsOn 'verifyJarContents'
+}
+
+['Client', 'Server'].each { side ->
+    tasks.matching { it.name == "run${side}Smoke" }.configureEach {
+        dependsOn tasks.named('smokeClasses')
+        doLast {
+            def logDir = side == 'Client' ? clientSmokeDir : file('run/serverSmoke')
+            def log = new File(logDir, 'logs/latest.log')
+            def contents = log.isFile() ? log.getText('UTF-8') : ''
+            if (!contents.contains("${side.toUpperCase()}_PARITY_SMOKE_PASS") || contents.contains('_PARITY_SMOKE_FAIL')) {
+                throw new GradleException("${side} smoke did not pass; inspect ${log}")
+            }
+        }
+    }
 }
 
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
             artifact jar
+            artifact tasks.named('sourcesJar')
         }
     }
     repositories {
         maven {
-            url = "file://${project.projectDir}/repo"
+            name = 'projectLocal'
+            url = layout.buildDirectory.dir('repo')
         }
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:all,-processing,-serial' << '-Xmaxwarns' << '200'
 }

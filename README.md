@@ -1,119 +1,115 @@
 # Sophisticated Tab
 
-A small Forge 1.20.1 compatibility addon that adds a **LegendaryTabs** screen-navigation tab for opening **Sophisticated Backpacks** with one click.
+A Forge 1.20.1 compatibility addon that adds per-backpack screen-navigation tabs to **Legendary Tabs** or **Mod Tabs** for **Sophisticated Backpacks**, showing each backpack's real `ItemStack` icon and opening that exact bag on click.
 
 ## What it does
 
-When both [LegendaryTabs](https://www.curseforge.com/minecraft/mc-mods/legendary-tabs) and [Sophisticated Backpacks](https://www.curseforge.com/minecraft/mc-mods/sophisticated-backpacks) are installed, this addon attaches **one tab per backpack** the player is currently carrying to the top of the inventory and backpack screens. Each tab renders the real `ItemStack` icon for that backpack on a clean LT-styled button chrome — dyed, renamed, and upgraded backpacks look distinct — and clicking it opens that specific backpack via Sophisticated Backpacks' own `BackpackOpenMessage(slot, identifier, handlerName)` packet. A "return to inventory" tab sits at the start of the row on backpack screens.
+When **Sophisticated Backpacks** + **Sophisticated Core** and at least one supported tab host (**Legendary Tabs** 2.0+ or **Mod Tabs** 2.7.0+ with MidnightLib) are installed, this addon attaches **one tab per backpack** the player is carrying across inventory, offhand, armor, and equipped accessory slots (such as Curios). Each tab renders the live `ItemStack` icon for that backpack — so dyed, renamed, and upgraded backpacks look distinct — and clicking it opens that specific backpack cleanly via `BackpackOpenCoordinator` and Sophisticated Backpacks' own `BackpackOpenMessage(slot, identifier, handlerName)`. A "return to inventory" tab sits on backpack screens and closes the container properly without recentering the cursor.
 
-The tab corresponding to the backpack you're currently viewing stays highlighted (hover/active visual state) so you can see at a glance which one is open. The match uses each backpack's NBT-stored UUID (`IStorageWrapper.getContentsUuid()`), so the highlight survives slot moves and identical-tier backpacks.
+### Highlights in 0.8.5
 
-Backpacks are discovered through Sophisticated Backpacks' `PlayerInventoryProvider`, so Curios slots, Cosmetic Armor, main inventory, offhand, and chest armor are all honored automatically. A pool of eight tabs is pre-registered at client setup; tabs without a backpack collapse out of the row (LegendaryTabs' filtered `enabledTabs` list). Players carrying more than eight backpacks can still open the rest via Sophisticated Backpacks' default `B` keybind — or hide unimportant ones via the settings screen to surface the rest.
+- **Mod-list `Config` button & live in-screen `Open Tab Settings` recovery.** Opening **Mods → Sophisticated Tab → Config** now launches `BackpackSettingsScreen` directly when both keybinds are unbound, and pressing **Open Tab Settings** (`key.sophisticatedtab.openSettings`) now works live while `InventoryScreen`, `BackpackScreen`, `BackpackSettingsScreen`, or other container screens are open (closing Settings back to its return backpack / parent screen on a second press).
+- **Ender-linked secondary backpack capacity & pre-close target safety.** `LinkedStorageAccess`, `BackpackDiscovery`, and `StorageLayoutMath.resolveLinkedLayout` propagate authoritative shared-group capacity across carried Ender-linked endpoints without mutating unopened stacks, and `BackpackOpenCoordinator.openBackpack` validates target presence before running `closeQuietly` (as well as re-resolving afterward).
+- **Modernized NeoForge 26.1.2 parity (`neoforge-26.1.2/`).** Brings `26.1.2-0.8.5` (Java 25, NeoForge `26.1.2.130`, `Mod Tabs (Forked) 26.1.2-0.2.0`+ with `MidnightLib 1.9.3+26.1-neoforge`) to full `0.8.5` feature parity alongside a staged `neoforge-26.2/` target.
 
-### Configurable tab order, hiding, and settings (v0.5.0)
+### Highlights in 0.8.4
 
-- **Drag-and-drop reorder.** Left-click-hold any backpack tab and drag horizontally to reorder. A faded ghost icon follows the cursor and a vertical drop indicator marks the target slot; release commits the change.
-- **Right-click context menu.** Right-click a tab for `Open Backpack` / `Move Left` / `Move Right` / `Hide This Backpack`.
-- **Settings tab (gear).** The rightmost tab on the row opens a settings screen listing every carried backpack with a visibility toggle, plus every backpack UUID still referenced by preferences but not currently carried. The screen has `Reset Order`, `Reset Hidden`, and `Clean Unused` footer buttons.
-- **Settings keybind.** `Options > Controls > Sophisticated Tab > Open Tab Settings` (default unbound) opens the settings screen from gameplay without needing the inventory.
-- **Persistent.** Order and hide state save to `config/sophisticatedtab/tab_preferences.json`, scoped per world (singleplayer, including LAN-hosted) or per server (multiplayer). UUID is the identity key, so renaming, dyeing, or moving a backpack between slots all preserve the user's choices.
+- **Full Settings strip management.** `BackpackSettingsScreen` now orders carried backpacks in live strip order, adds in-row up/down reorder buttons (`Shift`-click moves straight to first/last) for one-click cross-page reordering, wires the persisted `maxBackpackTabs` cap (`All` or `1`–`36`, raising `MAX_BACKPACK_TAB_POOL` to `36`), and includes an in-screen **Settings Tab: Shown/Hidden** toggle.
+- **Container-exit & stale-target safety.** `BackpackOpenCoordinator.openBackpack` now reports open success so escaping `BackpackSettingsScreen` when its return backpack vanished or when opened from a non-inventory container screen (such as Curios) returns cleanly to `InventoryScreen` instead of restoring a closed server menu or trapping the player, and stale `BackpackTabContextMenu` opens dismiss cleanly.
+- **Mod Tabs 2.7.0 full layout & pagination parity.** `ModTabsInteractionHandler` preserves Mod Tabs page state via `TabsMenu.markScreenOpenedViaTab`, supports rotated tab bars (`TabsMenu.inverseRotatePoint`/`rotatePoint`) and `TabOrder.RIGHT_TO_LEFT` (`OrderMath.visibleBoundaryForVisualPage`), honors Mod Tabs' 1500 ms edit-mode long-press, and reconciles stale client `containerMenu` after Mod Tabs' `InventoryTab` opens `InventoryScreen`.
+- **Live in-screen keybind, theme resilience & persistence hardening.** `Show/Hide Settings Tab` now works live inside `InventoryScreen`, `BackpackScreen`, Settings, and other container screens via `ScreenEvent.KeyPressed.Pre` (ignoring focused `EditBox` / Sophisticated Core `TextBox` inputs and Mod Tabs edit mode). `TabScreenAttacher` pre-checks existing tabs to stop repeat-open log spam, `BackpackTab` uses a single priority bucket (`20`) so third-party tabs never split the backpack group, `BackpackDiscovery` honors saved `inventorySlots` NBT, `BackpackAliasDeduplicator` handles Curios↔Accessories renamed slot aliases (`body`↔`cape`, `head`↔`hat`, `hands`↔`hand`, `bracelet`↔`wrist`, `curio`↔`any`), `GuiThemeLoader` isolates malformed sprites per entry, and `PreferenceSaveScheduler` moves migration backups off the render thread with synchronized shutdown flushing.
 
-### Stability and per-(world × player) scope hardening (v0.6.0)
+### Highlights in 0.8.3
 
-- **Visual ghost-item fix.** Tab opens (and the right-click `Open Backpack` action) now route through a `BackpackOpenCoordinator` that closes the previous container cleanly before opening the backpack. v0.5.x sent `BackpackOpenMessage` directly while `InventoryScreen` was active; vanilla's `ServerPlayer.openMenu` short-circuited its own close call in that case, leaving crafting input and the carried stack stranded server-side. The coordinator sends the container-close to the server first — so it returns the crafting input and carried stack — then sends the open. Back-to-inventory tab gets the same close-first treatment, eliminating a latent desync where the server kept the backpack menu open while the client rendered `InventoryScreen`. (v0.7.0 refines *how* the close is issued so it no longer recenters the mouse cursor — see the changelog.)
-- **Cross-world preferences leak fix.** Preference profile keys now scope by **world save folder + player UUID** (was: display name only). Two worlds named the same don't share preferences, and different Mojang accounts on the same machine don't inherit each other's hide/order state. `tab_preferences.json` is silently migrated from schema v1 to v2 on first launch — old entries are preserved under a `legacy/` prefix but never read, so nothing is deleted and nothing leaks.
+- **Vanilla-style textured Settings GUI & persistent top tabs.** `BackpackSettingsScreen` and `AbstractTabContextMenu` now use a vanilla-beveled `256×256` texture sheet (`assets/sophisticatedtab/textures/gui/settings_screen.png`) and resource-pack-layerable theme schema (`assets/sophisticatedtab/gui/theme.json`), featuring responsive row sizing (`SettingsLayoutMath`), interactive drag/wheel scrollbar, eye-icon visibility pills, and full Legendary Tabs / Mod Tabs top navigation across Settings with container-safe switching (`BackpackOpenCoordinator.prepareForStandaloneScreen()`).
 
-### Hide the Settings tab (v0.7.0)
+### Highlights in 0.8.2
 
-- **Right-click the gear tab → `Hide Settings Tab`.** The Settings (gear) tab now has its own right-click menu that removes it from the row. The tab disappears immediately.
-- **`Show/Hide Settings Tab` keybind.** `Options > Controls > Sophisticated Tab > Show/Hide Settings Tab` (default unbound) toggles the gear tab's visibility. Since hiding the gear tab removes the mouse path into the settings screen, **bind this key** — it's the intended way to bring the tab back. (The existing `Open Tab Settings` keybind also opens the settings screen independently of the tab.)
-- **Global, not per-world.** Unlike per-backpack hiding, the gear tab's hidden state is one flag for all worlds and servers, stored at the root of `config/sophisticatedtab/tab_preferences.json` as `settingsTabHidden`. If you ever hide the tab with no key bound, set `"settingsTabHidden": false` in that file to recover.
+- **Dual optional tab hosts (`HostSelector`).** Supports both **Legendary Tabs** (`legendarytabs` ≥ `1.20.1-2.0`) and **Mod Tabs** (`modtabs` ≥ `1.20.1-2.7.0-Forge` + MidnightLib). If both hosts are installed, Legendary Tabs owns the integration by default and leaves Mod Tabs untouched; pass `-Dsophisticatedtab.host=modtabs` to select Mod Tabs instead. If neither host is installed, Sophisticated Tab remains dormant (without crashing) and notifies the player once in chat on world join.
+- **Curated Issue #1 deduplication & strictly read-only discovery.** Deduplicates bridged accessory slot views of the same physical backpack (`BackpackAliasDeduplicator`) without minting `contentsUuid` NBT tags onto unopened backpacks (`BackpackDiscovery` + `StorageLayout`), while keeping genuinely separate identical bags, multiple uninitialized bags, and linked storage endpoints distinct. Clicks revalidate physical/UUID/linked targets via `BackpackTargetResolver` before opening.
+- **Over-8 backpack pagination & page-bounded drag.** Pre-registers up to **36** Legendary Tabs backpack slots (shared priority bucket `20`, Settings at `100`) and paginates Mod Tabs cleanly. Drag-and-drop on page 2+ reorders strictly within the visible page slice (`OrderMath.visibleBoundaryForPage` / `OrderMath.visibleBoundaryForVisualPage`).
+- **Drag-and-drop, right-click context menu & Settings GUI.** Reorder with horizontal drag, right-click for `Open Backpack` / `Move Left` / `Move Right` / `Hide This Backpack`, or open Settings (gear tab, `Open Tab Settings`, and `Show/Hide Settings Tab` keybinds) to toggle bags, switch adaptive layout/max-tab cap, or reset/clean unused preferences.
+- **Schema-v3 preferences.** Saved atomically under `config/sophisticatedtab/tab_preferences.json`, scoped per world save folder (singleplayer/LAN) or normalized server address + player UUID, with global `settingsTabHidden`, debounced/shutdown saves, backup & quarantine handling, and backwards compatibility with 0.8.0/0.8.1 v3 files.
 
-The mod does **not** add a vanilla creative inventory category. Sophisticated Backpacks already registers one; duplicating it would be noise.
+The mod does **not** add a vanilla creative inventory category; Sophisticated Backpacks already provides one.
 
-## Requirements
+## Requirements (Forge 1.20.1 — see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for full 1.20.1 / 1.21.1 / 26.1.2 matrix)
 
-- Minecraft 1.20.1
-- Forge 47.x (built against 47.4.20)
-- Java 17
-- LegendaryTabs (mandatory, client-side)
-- Sophisticated Backpacks + Sophisticated Core (mandatory, client-side)
+- Minecraft `1.20.1`
+- Forge `47.x` (`[47,48)`, built against `47.4.32`)
+- Java `17`
+- **Sophisticated Backpacks** (`[3.20.0,)`, verified against `3.26.27.2293` and `3.24.29.1603`) + **Sophisticated Core** (`[1.2.0,)`, verified against `1.5.50.2543` and `1.3.10.1552`) — mandatory (`[1.20.1]`)
+- **At least one supported tab host (optional mods at load time, required at runtime for tabs):**
+  - **Legendary Tabs** (`1.20.1-2.0`+, verified against `1.20.1-2.1`, [CurseForge file 9918610](https://www.curseforge.com/minecraft/mc-mods/legendary-tabs/files/9918610))
+  - **OR Mod Tabs** (`1.20.1-2.7.0-Forge`+, [CurseForge file 9453810](https://www.curseforge.com/minecraft/mc-mods/mod-tabs/files/9453810)) with **MidnightLib** `1.9.2` ([CurseForge file 7318663](https://www.curseforge.com/minecraft/mc-mods/midnightlib/files/7318663))
 
 ## Building
 
-This project uses a **composite build** as the primary upstream dependency strategy. Clone the upstream mods as siblings of this directory:
+Pinned dependency coordinates and minimum version ranges live in `gradle.properties`.
 
-```
-GitHub/
-├─ sophisticated-tab/         <- this repo
-├─ LegendaryTabs/             <- git clone -b 1.20.1 https://github.com/sfiomn/LegendaryTabs.git
-└─ SophisticatedBackpacks/    <- git clone -b 1.20.x https://github.com/P3pp3rF1y/SophisticatedBackpacks.git
+```bash
+./gradlew build
 ```
 
-Then run from `sophisticated-tab/`:
+This runs unit tests, `verifyModDependencies`, and `verifyJarContents`, producing:
+- `build/libs/sophisticatedtab-1.20.1-0.8.5.jar`
+- `build/libs/sophisticatedtab-1.20.1-0.8.5-sources.jar`
 
+## Running and verification suites
+
+```bash
+./gradlew runClient
+./gradlew runClientSmoke
+./gradlew runClientSmoke -Psophisticatedtab.host=modtabs
+./gradlew runClientSmoke -Psophisticatedtab.host=both
+./gradlew runClientSmoke -Psophisticatedtab.host=both -Psophisticatedtab.hostOverride=modtabs
+./gradlew runClientSmoke -Psophisticatedtab.host=none
+./gradlew runClientSmoke -Psophisticatedtab.packagedJar=true -Psophisticatedtab.keepExistingPrefs=true
+./gradlew runServerSmoke -Psophisticatedtab.serverIsolation=true
 ```
-gradlew build
-```
 
-### Without sibling clones
+For ForgeGradle `userdev` Mod Tabs runs, `build.gradle` uses MidnightLib `1.4.2-forge` from Modrinth Maven by default (`sophisticatedtab.devMidnightLibRefmap=true`) because MidnightLib `1.9.2` lacks a Mixin refmap for official dev mappings while running natively in production SRG Forge (`verifyModDependencies` still verifies against `1.9.2`). Development smoke fixtures are in `src/smoke/` and never ship in release jars.
 
-If you do not want to clone the upstream repos, the build automatically falls back to **CurseMaven** coordinates pinned in `gradle.properties`. The build runs unchanged — it just downloads the deobf jars from CurseForge instead of consuming them from local source.
+## Documentation
 
-To change which upstream versions the fallback uses, edit `*_curse_project` and `*_curse_file` properties in `gradle.properties`.
+Full player and modpack guides live in [docs/README.md](docs/README.md):
 
-## Running
-
-```
-gradlew runClient        # launch the dev client with all mods loaded
-gradlew runServer        # dedicated-server smoke test (no client-only code runs)
-```
+- [Getting Started](docs/GETTING_STARTED.md) — supported Minecraft/loader versions, dependency requirements, host selection, keybinds, and first 10 minutes
+- [Tabs, Controls, and Settings](docs/TABS_AND_CONTROLS.md) — live `ItemStack` icons, active highlighting, >8 pagination, drag-to-reorder, context menus, and Settings GUI
+- [Configuration](docs/CONFIGURATION.md) — `tab_preferences.json` schema v3 reference, world/player scoping, recovery files, and `1.21.1-0.8.0` client TOML options
+- [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) — Legendary Tabs vs Mod Tabs + MidnightLib, Curios/Accessories Issue #1 fix, server safety, and NeoForge 1.21.1 port notes
+- [Pack Authors](docs/PACK_AUTHORS.md) — client config distribution, resource-pack overrides (`pack_format` 15 & 34), and inline JSON/TOML examples
+- [FAQ & Troubleshooting](docs/FAQ.md) — common fixes and bug-report checklist
 
 ## Architecture
 
-The addon is **client-only glue**. Server installations accept the jar but it has no server-side payload — the opening packet is Sophisticated Backpacks'.
+Sophisticated Tab is **client-only**. The `@Mod` entrypoint gates all client registration on `FMLEnvironment.dist == Dist.CLIENT`, and `ClientBootstrap` avoids direct classloading of either `sfiomn.legendarytabs.*` or `vodmordia.modtabs.*` so missing optional hosts never cause `NoClassDefFoundError`.
 
 ```
 src/main/java/dev/otectus/sophisticatedtab/
 ├─ SophisticatedTab.java               # @Mod entrypoint
 └─ client/
-   ├─ ClientBootstrap.java             # FMLClientSetupEvent → load checks → register handlers
-   ├─ compat/legendarytabs/
-   │  ├─ LegendaryTabsCompat.java      # TabsMenu.register bridge (isolates LT class refs)
-   │  ├─ BackpackDescriptor.java       # immutable record; iconStack is a defensive copy of the live inventory stack
-   │  ├─ BackpackOpenCoordinator.java  # routes tab opens / back-to-inventory through close-then-defer-then-open
-   │  ├─ BackpackTab.java              # indexed TabBase — one per pool slot, resolves descriptor at render time
-   │  ├─ BackpackTabResolver.java      # discovery → filter hidden → sort by preference (per call)
-   │  ├─ BackToInventoryTab.java       # tab attached to BackpackScreen that returns to InventoryScreen
-   │  ├─ SettingsTab.java              # gear tab opening BackpackSettingsScreen (priority 100)
-   │  ├─ SophisticatedBackpacksLocator.java
-   │  └─ SophisticatedBackpacksSizing.java
-   ├─ prefs/
-   │  ├─ BackpackTabPreferences.java   # in-memory model: ordered/hidden UUIDs per profile + global settingsTabHidden flag
-   │  ├─ PreferencesStorage.java       # atomic JSON load/save under config/sophisticatedtab/; v1→v2 migration; root settingsTabHidden
-   │  ├─ ProfileResolver.java          # v2:sp/<folder>/<uuid> | v2:mp/<host:port>/<uuid> | v2:unknown (ephemeral)
-   │  └─ BackpackScopeKey.java         # structured scope key (Kind + identity + player UUID)
-   ├─ input/
-   │  ├─ TabInteractionHandler.java    # ScreenEvent.* listener — right-click menus (backpack + settings), click vs drag, drop indicator
-   │  └─ KeyBindings.java              # RegisterKeyMappingsEvent + ClientTickEvent polling (Open Settings + Show/Hide Settings Tab)
-   └─ gui/
-      ├─ AbstractTabContextMenu.java   # shared popup base: dimmed parent, Entry stack, click-outside dismiss, edge clamp
-      ├─ BackpackTabContextMenu.java   # backpack-tab popup (Open / Move L|R / Hide)
-      ├─ SettingsTabContextMenu.java   # gear-tab popup (Hide Settings Tab)
-      └─ BackpackSettingsScreen.java   # full settings GUI (visibility toggles + reset buttons)
+   ├─ ClientBootstrap.java             # Dist.CLIENT bootstrap, host selection, chat notice, tick/shutdown hooks
+   ├─ backpack/                        # Target resolution, inventory-provider/linked adapters, open coordinator
+   ├─ catalog/                         # Read-only discovery, alias deduplication, ordering, layout & snapshot service
+   ├─ host/                            # HostKind, HostSelector, HostManager, TabHostBridge
+   ├─ compat/
+   │  ├─ legendarytabs/                # Legendary Tabs 2.0/2.1 integration (36-tab pool, sizing, attacher, suppressor)
+   │  └─ modtabs/                      # Mod Tabs 2.7.0+ integration (provider, animated hitboxes, interaction, suppressor)
+   ├─ input/                           # KeyBindings (Open Settings, Show/Hide Settings Tab)
+   ├─ gui/                             # SettingsLayoutMath, textured context menus, BackpackSettingsScreen, theme/
+   ├─ prefs/                           # Immutable PreferenceProfile, repository, v3 codec, scheduler, atomic store
+   └─ util/                            # OrderMath (page-bounded drag math)
 
 src/main/resources/assets/sophisticatedtab/
+├─ gui/theme.json                      # Default vanilla GUI sprite/color layer (resource-pack overrideable)
 ├─ lang/en_us.json
-└─ textures/gui/backpack_tab.png       # 52×22 chrome atlas — normal at U=0, hover/active at U=26
-                                       #   reused by SettingsTab with a Items.COMPARATOR overlay
-
-.tools/                                # not packaged in the jar
-├─ generate_tab_chrome.py              # regenerates backpack_tab.png if you tweak colors/dimensions
-└─ ...
+└─ textures/gui/
+   ├─ settings.png                     # 18x18 gear glyph
+   ├─ settings_screen.png              # 256x256 vanilla-style Settings & context menu atlas
+   └─ blank_icon.png                   # 18x18 transparent placeholder for item-rendered LT slots
 ```
-
-Optional-class references are kept inside `client/compat/legendarytabs/`, `client/input/`, and `client/gui/` so the rest of the mod stays class-load-safe if a dependency is missing. The `@Mod` entrypoint gates all client setup behind `FMLEnvironment.dist == Dist.CLIENT`, so dedicated servers never link client-only classes.
 
 ## License
 
-MIT — see [LICENSE](LICENSE) if present.
+MIT — see [LICENSE](LICENSE). Includes MIT attribution in `META-INF/LEGENDARYTABS-LICENSE`.

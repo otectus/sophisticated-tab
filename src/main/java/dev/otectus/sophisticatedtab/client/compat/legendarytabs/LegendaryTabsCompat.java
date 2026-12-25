@@ -1,26 +1,35 @@
 package dev.otectus.sophisticatedtab.client.compat.legendarytabs;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import dev.otectus.sophisticatedtab.client.gui.BackpackSettingsScreen;
 import sfiomn.legendarytabs.api.tabs_menu.TabsMenu;
 
 public final class LegendaryTabsCompat {
-    // Pre-register this many indexed BackpackTab instances. LegendaryTabs
-    // requires tabs to be declared at client setup, so we reserve a finite pool;
-    // disabled tabs collapse out of the layout via TabsMenu.enabledTabs.
-    // Eight covers a Curios back slot plus several main-inventory backpacks
-    // comfortably; the 9th+ remain openable via SB's default keybind.
-    public static final int BACKPACK_TAB_POOL = 8;
+    // Pre-register a 36-slot pool (priorities 20..55, well below SettingsTab at
+    // 100). Disabled slots collapse out of LegendaryTabs' layout with zero visual
+    // overhead when carrying fewer bags, while >8 bags paginate cleanly via LT's
+    // NextTabsButton.
+    public static final int BACKPACK_TAB_POOL = 36;
 
     private static List<BackpackTab> BACKPACK_TABS = Collections.emptyList();
+    private static SettingsTab SETTINGS_TAB;
 
     private LegendaryTabsCompat() {}
 
     public static void register() {
+        TabsMenu.ensureScreenInfo(
+                BackpackSettingsScreen.class,
+                BackpackSettingsScreen::tabHostWidth,
+                BackpackSettingsScreen::tabHostHeight,
+                null,
+                0,
+                0);
         TabsMenu.register(new BackToInventoryTab());
 
-        java.util.ArrayList<BackpackTab> tabs = new java.util.ArrayList<>(BACKPACK_TAB_POOL);
+        ArrayList<BackpackTab> tabs = new ArrayList<>(BACKPACK_TAB_POOL);
         for (int i = 0; i < BACKPACK_TAB_POOL; i++) {
             BackpackTab tab = new BackpackTab(i);
             TabsMenu.register(tab);
@@ -28,12 +37,14 @@ public final class LegendaryTabsCompat {
         }
         BACKPACK_TABS = Collections.unmodifiableList(tabs);
 
-        TabsMenu.register(new SettingsTab());
+        SETTINGS_TAB = new SettingsTab();
+        TabsMenu.register(SETTINGS_TAB);
     }
 
-    // Backpack tabs in registration order (index 0..N-1). Empty until register()
-    // runs at client setup. Used by TabInteractionHandler to identify which
-    // TabButton on the active screen corresponds to which logical index.
+    public static SettingsTab settingsTab() {
+        return SETTINGS_TAB;
+    }
+
     public static List<BackpackTab> backpackTabs() {
         return BACKPACK_TABS;
     }

@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="MIT"
+[[mods]]
+modId="sophisticatedtab_smoke"
+version="1.0"
+displayName="Sophisticated Tab development smoke tests"

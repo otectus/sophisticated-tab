@@ -9,26 +9,50 @@ pluginManagement {
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.10.0'
 }
 
 rootProject.name = 'sophisticated-tab'
 
-// Composite-build hookup for sibling clones of the upstream mods.
-// If you clone LegendaryTabs and SophisticatedBackpacks beside this project,
-// Gradle resolves the deobf jars directly from those sources. If not, the build
-// falls back to the CurseMaven coordinates declared in build.gradle.
-def legendaryTabsClone = file('../LegendaryTabs')
-if (legendaryTabsClone.isDirectory() && new File(legendaryTabsClone, 'build.gradle').isFile()) {
-    includeBuild(legendaryTabsClone)
-}
+// ---------------------------------------------------------------------------
+// Optional sibling-source builds.
+//
+// The upstream mods are declared with `curse.maven:<slug>-<projectId>:<fileId>`
+// coordinates. A plain `includeBuild` can never substitute those automatically:
+// Gradle matches composite builds by group:name, and a sibling checkout of
+// Legendary Tabs publishes something like `sfiomn:legendarytabs`, which shares
+// no coordinate with `curse.maven:legendarytabs-1172469`. The previous
+// "composite-build-first, CurseMaven fallback" claim therefore never worked —
+// the CurseMaven jars were always what got compiled against.
+//
+// The rules below make the mapping explicit. They are opt-in because a clean
+// checkout must build from published artifacts alone:
+//
+//     gradlew build -Psophisticatedtab.useSiblingSources=true
+//
+// If you enable it, verify with `gradlew dependencies --configuration compileClasspath`
+// that the substituted project actually replaced the Curse coordinate.
+// ---------------------------------------------------------------------------
+def useSiblings = settings.providers.gradleProperty('sophisticatedtab.useSiblingSources')
+        .getOrElse('false') == 'true'
 
-def sophisticatedBackpacksClone = file('../SophisticatedBackpacks')
-if (sophisticatedBackpacksClone.isDirectory() && new File(sophisticatedBackpacksClone, 'build.gradle').isFile()) {
-    includeBuild(sophisticatedBackpacksClone)
-}
+if (useSiblings) {
+    def sibling = { String dirName, String curseModule ->
+        def dir = file("../${dirName}")
+        if (!dir.isDirectory() || !new File(dir, 'build.gradle').isFile()) {
+            logger.lifecycle("Sibling source build ../${dirName} not found; using the published artifact for ${curseModule}.")
+            return
+        }
+        includeBuild(dir) {
+            dependencySubstitution {
+                substitute module(curseModule) using project(':')
+            }
+        }
+        logger.lifecycle("Substituting ${curseModule} with sibling source build ../${dirName}.")
+    }
 
-def sophisticatedCoreClone = file('../SophisticatedCore')
-if (sophisticatedCoreClone.isDirectory() && new File(sophisticatedCoreClone, 'build.gradle').isFile()) {
-    includeBuild(sophisticatedCoreClone)
+    sibling('LegendaryTabs', 'curse.maven:legendarytabs-1172469')
+    sibling('ModTabs', 'curse.maven:mod-tabs-1313300')
+    sibling('SophisticatedBackpacks', 'maven.modrinth:sophisticated-backpacks')
+    sibling('SophisticatedCore', 'maven.modrinth:sophisticated-core')
 }
