@@ -8,12 +8,22 @@
   "gui.sophisticatedtab.context.moveLeft": "Move Left",
   "gui.sophisticatedtab.context.moveRight": "Move Right",
   "gui.sophisticatedtab.context.hide": "Hide This Backpack",
+  "gui.sophisticatedtab.context.hideSettings": "Hide Settings Tab",
 
   "gui.sophisticatedtab.settings.title": "Sophisticated Tab — Settings",
   "gui.sophisticatedtab.settings.section.carried": "Currently Carried",
   "gui.sophisticatedtab.settings.section.saved": "Saved but not carried",
   "gui.sophisticatedtab.settings.toggleVisible": "Visible",
   "gui.sophisticatedtab.settings.toggleHidden": "Hidden",
+  "gui.sophisticatedtab.settings.toggleCapped": "Capped",
+  "gui.sophisticatedtab.settings.cappedTooltip": "Hidden by the Max Tabs limit — move up or increase Max Tabs to show.",
+  "gui.sophisticatedtab.settings.moveUpTooltip": "Move earlier (Shift: First)",
+  "gui.sophisticatedtab.settings.moveDownTooltip": "Move later (Shift: Last)",
+  "gui.sophisticatedtab.settings.settingsTabShown": "Settings Tab: Shown",
+  "gui.sophisticatedtab.settings.settingsTabHidden": "Settings Tab: Hidden",
+  "gui.sophisticatedtab.settings.maxTabsAll": "Max Tabs: All",
+  "gui.sophisticatedtab.settings.maxTabsValue": "Max Tabs: %s",
+  "gui.sophisticatedtab.settings.maxTabsTooltip": "Limit backpack tabs shown on the strip. Click to toggle All, or use - / + (Shift: ±5).",
   "gui.sophisticatedtab.settings.unknownBackpack": "Unknown backpack",
   "gui.sophisticatedtab.settings.noUuid": "No identity yet — open this backpack once to assign one.",
   "gui.sophisticatedtab.settings.resetOrder": "Reset Order",
@@ -24,5 +34,8 @@
   "gui.sophisticatedtab.settings.empty": "No backpacks carried.",
 
   "key.categories.sophisticatedtab": "Sophisticated Tab",
-  "key.sophisticatedtab.openSettings": "Open Tab Settings"
+  "key.sophisticatedtab.openSettings": "Open Tab Settings",
+  "key.sophisticatedtab.toggleSettingsTab": "Show/Hide Settings Tab",
+
+  "message.sophisticatedtab.missing_host": "[Sophisticated Tab] No supported tab host mod (Legendary Tabs 2.0+ or Mod Tabs 2.7.0+) was detected. Install one tab host to enable backpack tabs."
 }

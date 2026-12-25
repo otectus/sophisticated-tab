@@ -1,7 +1,7 @@
-# Normalize line endings to LF in the repository. The 1.21.1 port sources were copied
-# from a working tree that had CRLF churn; this keeps committed blobs LF-only.
+# Normalize all text files to LF in the repository. Prevents accidental
+# whole-repo line-ending flips (e.g. a Windows round-trip) from churning
+# every file in a diff. Binaries are marked so they're never touched.
 * text=auto eol=lf
 
-# Binary assets — never touch.
 *.png binary
 *.jar binary

@@ -1,0 +1,64 @@
+{
+  "project_slug": "sophisticated-tab",
+  "project_title": "Sophisticated Tab",
+  "mod_id": "sophisticatedtab",
+  "publish_to_site": true,
+  "versions": ["1.20.1", "1.21.1", "26.1.2"],
+  "loaders": ["Forge", "NeoForge"],
+  "guides": [
+    {
+      "file": "GETTING_STARTED.md",
+      "slug": "sophisticated-tab-getting-started",
+      "title": "Sophisticated Tab: Getting Started",
+      "nav_title": "Getting Started",
+      "section": "players",
+      "order": 1,
+      "summary": "Install Sophisticated Tab on Forge 1.20.1, NeoForge 1.21.1, or NeoForge 26.1.2, pick Legendary Tabs or Mod Tabs / Mod Tabs (Forked), learn controls, and manage your first tabs."
+    },
+    {
+      "file": "TABS_AND_CONTROLS.md",
+      "slug": "sophisticated-tab-tabs-and-controls",
+      "title": "Sophisticated Tab: Tabs, Controls, and Settings",
+      "nav_title": "Tabs & Controls",
+      "section": "players",
+      "order": 2,
+      "summary": "Live backpack icons, active highlights, over-8 pagination, page-bounded drag reordering, context menus, 0.8.3 vanilla-textured Settings GUI (settings_screen.png + gui/theme.json), persistent top nav tabs, and keybind recovery."
+    },
+    {
+      "file": "CONFIGURATION.md",
+      "slug": "sophisticated-tab-configuration",
+      "title": "Sophisticated Tab: Configuration and Preferences",
+      "nav_title": "Configuration",
+      "section": "pack-makers",
+      "order": 3,
+      "summary": "Schema-v3 tab_preferences.json keys, world/player scoping, save recovery, 1.21.1-0.8.0 client TOML options, and confirmation of zero commands."
+    },
+    {
+      "file": "COMPATIBILITY.md",
+      "slug": "sophisticated-tab-compatibility",
+      "title": "Sophisticated Tab: Compatibility and Port Notes",
+      "nav_title": "Compatibility & Ports",
+      "section": "pack-makers",
+      "order": 4,
+      "summary": "Dual Legendary Tabs and Mod Tabs / Mod Tabs (Forked) host selection, MidnightLib notes, Curios/Accessories Issue #1 fix, Ender-linked capacity, server safety, and 1.21.1 / 26.x NeoForge port notes."
+    },
+    {
+      "file": "PACK_AUTHORS.md",
+      "slug": "sophisticated-tab-pack-authors",
+      "title": "Sophisticated Tab: Pack Authors",
+      "nav_title": "Pack Authors",
+      "section": "pack-makers",
+      "order": 5,
+      "summary": "Resource-pack Settings GUI theming (settings_screen.png and gui/theme.json), icon and lang overrides for pack_format 15, 34, and [84, 0], pre-seeded client configs, and safe mod removal."
+    },
+    {
+      "file": "FAQ.md",
+      "slug": "sophisticated-tab-faq",
+      "title": "Sophisticated Tab: FAQ and Troubleshooting",
+      "nav_title": "FAQ & Troubleshooting",
+      "section": "players",
+      "order": 6,
+      "summary": "Answers to missing-host notices, unassigned * backpacks, hidden Settings recovery, Issue #1 slot bridges, and how to submit a bug report."
+    }
+  ]
+}

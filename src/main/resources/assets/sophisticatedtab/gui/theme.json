@@ -1,0 +1,208 @@
+{
+  "texture": "sophisticatedtab:textures/gui/settings_screen.png",
+  "texture_size": [
+    256,
+    256
+  ],
+  "sprites": {
+    "panel": {
+      "uv": [
+        0,
+        0,
+        32,
+        32
+      ],
+      "border": 8
+    },
+    "context_panel": {
+      "uv": [
+        36,
+        0,
+        24,
+        24
+      ],
+      "border": 6
+    },
+    "well": {
+      "uv": [
+        64,
+        0,
+        24,
+        24
+      ],
+      "border": 2
+    },
+    "slot": {
+      "uv": [
+        92,
+        0,
+        18,
+        18
+      ],
+      "border": 1
+    },
+    "section_header": {
+      "uv": [
+        0,
+        36,
+        32,
+        16
+      ],
+      "border": [
+        3,
+        2,
+        3,
+        2
+      ]
+    },
+    "row": {
+      "uv": [
+        36,
+        36,
+        32,
+        18
+      ],
+      "border": 2
+    },
+    "row_hover": {
+      "uv": [
+        72,
+        36,
+        32,
+        18
+      ],
+      "border": 2
+    },
+    "row_muted": {
+      "uv": [
+        108,
+        36,
+        32,
+        18
+      ],
+      "border": 2
+    },
+    "row_muted_hover": {
+      "uv": [
+        144,
+        36,
+        32,
+        18
+      ],
+      "border": 2
+    },
+    "toggle_visible": {
+      "uv": [
+        0,
+        58,
+        24,
+        14
+      ],
+      "border": 3
+    },
+    "toggle_visible_hover": {
+      "uv": [
+        28,
+        58,
+        24,
+        14
+      ],
+      "border": 3
+    },
+    "toggle_hidden": {
+      "uv": [
+        56,
+        58,
+        24,
+        14
+      ],
+      "border": 3
+    },
+    "toggle_hidden_hover": {
+      "uv": [
+        84,
+        58,
+        24,
+        14
+      ],
+      "border": 3
+    },
+    "toggle_disabled": {
+      "uv": [
+        112,
+        58,
+        24,
+        14
+      ],
+      "border": 3
+    },
+    "scroll_track": {
+      "uv": [
+        0,
+        76,
+        14,
+        18
+      ],
+      "border": 1
+    },
+    "scroller": {
+      "uv": [
+        18,
+        76,
+        12,
+        15
+      ],
+      "border": 0
+    },
+    "scroller_hover": {
+      "uv": [
+        34,
+        76,
+        12,
+        15
+      ],
+      "border": 0
+    },
+    "scroller_disabled": {
+      "uv": [
+        50,
+        76,
+        12,
+        15
+      ],
+      "border": 0
+    },
+    "eye_visible": {
+      "uv": [
+        66,
+        76,
+        9,
+        9
+      ],
+      "border": 0
+    },
+    "eye_hidden": {
+      "uv": [
+        78,
+        76,
+        9,
+        9
+      ],
+      "border": 0
+    }
+  },
+  "colors": {
+    "title": "#404040",
+    "section_header": "#E8E8E8",
+    "row_text": "#FFFFFF",
+    "row_text_hidden": "#C0C0C0",
+    "row_text_unknown": "#D0D0D0",
+    "empty_text": "#D0D0D0",
+    "toggle_visible_text": "#E6FFE4",
+    "toggle_hidden_text": "#FFE4E4",
+    "badge_muted_text": "#FFD866",
+    "uuid_text": "#CCCCCC"
+  },
+  "title_shadow": false,
+  "row_text_shadow": true
+}

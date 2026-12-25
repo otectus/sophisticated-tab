@@ -9,60 +9,80 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
-// Resolves the active preference scope from the current play context.
-//
-// Singleplayer (including "Open to LAN"-hosted): keyed by the save's FOLDER
-// name, obtained via getWorldPath(LevelResource.ROOT). Folder is stable
-// across rename and unique across recreate-with-same-display-name — display
-// name was the original v1 scoping mechanism and is what caused stale UUIDs
-// from prior worlds to leak into freshly-created worlds with the same name.
-//
-// Multiplayer / LAN-joined / Realm: keyed by ServerData.ip (which already
-// encodes host:port). All three surface as mc.getCurrentServer() non-null
-// and the connection address is the most stable identity vanilla exposes.
-//
-// Player UUID is appended in every persistent scope so a second Mojang
-// account (or offline username change) on the same machine doesn't inherit
-// the first account's hide/order state.
+/**
+ * Resolves the active {@link ScopeKey} from the running client, and caches it for
+ * the lifetime of the connection.
+ *
+ * <p>Single-player (including "Open to LAN") is keyed by the save's <em>folder</em>
+ * name, which is stable across a rename and distinct across recreate-with-the-
+ * same-display-name. Multiplayer, LAN-joined and Realms sessions are keyed by the
+ * normalised connection address. The player UUID is part of every persistent
+ * scope so a second account on one machine gets its own layout.
+ *
+ * <h2>Why cache</h2>
+ *
+ * Resolving a single-player scope calls {@code MinecraftServer.getWorldPath},
+ * which builds and normalises a {@link Path} and touches the filesystem
+ * abstraction. Preference lookups happen on every catalogue projection, so this
+ * used to run inside interactive paths for no benefit — the answer cannot change
+ * without a login or logout, both of which invalidate the cache explicitly.
+ */
 public final class ProfileResolver {
 
-    public static final String UNKNOWN_PROFILE = BackpackScopeKey.UNKNOWN.toStorageKey();
+    private static ScopeKey cached = ScopeKey.UNKNOWN;
+    private static UUID cachedPlayerUuid;
 
     private ProfileResolver() {}
 
-    public static BackpackScopeKey activeScope() {
+    /** Drops the cached scope. Call on login, logout and disconnect. */
+    public static void invalidate() {
+        cached = ScopeKey.UNKNOWN;
+        cachedPlayerUuid = null;
+    }
+
+    public static ScopeKey activeScope() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) {
-            return BackpackScopeKey.UNKNOWN;
+            return ScopeKey.UNKNOWN;
         }
         LocalPlayer player = mc.player;
         if (player == null) {
-            return BackpackScopeKey.UNKNOWN;
+            return ScopeKey.UNKNOWN;
         }
         UUID playerUuid = player.getUUID();
+        if (cached.isPersistent() && playerUuid.equals(cachedPlayerUuid)) {
+            return cached;
+        }
 
+        ScopeKey resolved = resolve(mc, playerUuid);
+        if (resolved.isPersistent()) {
+            cached = resolved;
+            cachedPlayerUuid = playerUuid;
+        }
+        return resolved;
+    }
+
+    private static ScopeKey resolve(Minecraft mc, UUID playerUuid) {
         MinecraftServer integrated = mc.getSingleplayerServer();
         if (integrated != null) {
             String folder = levelFolderName(integrated);
             if (folder == null || folder.isEmpty()) {
-                // Fall back to display name only when getWorldPath gave us nothing
-                // useful — better than UNKNOWN, still scoped per-player so the
-                // ambiguity is contained.
+                // Only when getWorldPath gave us nothing usable. Still scoped by
+                // player UUID, so the ambiguity stays contained to one account.
                 folder = integrated.getWorldData().getLevelName();
             }
-            return new BackpackScopeKey(BackpackScopeKey.Kind.SINGLEPLAYER, folder, playerUuid);
+            if (folder == null || folder.isEmpty()) {
+                return ScopeKey.UNKNOWN;
+            }
+            return ScopeKey.singleplayer(folder, playerUuid);
         }
 
         ServerData server = mc.getCurrentServer();
         if (server != null && server.ip != null && !server.ip.isEmpty()) {
-            return new BackpackScopeKey(BackpackScopeKey.Kind.MULTIPLAYER, server.ip, playerUuid);
+            return ScopeKey.multiplayer(server.ip, playerUuid);
         }
 
-        return BackpackScopeKey.UNKNOWN;
-    }
-
-    public static String activeProfile() {
-        return activeScope().toStorageKey();
+        return ScopeKey.UNKNOWN;
     }
 
     private static String levelFolderName(MinecraftServer server) {

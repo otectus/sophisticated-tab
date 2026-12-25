@@ -1,63 +1,46 @@
 package dev.otectus.sophisticatedtab.client.compat.legendarytabs;
 
+import dev.otectus.sophisticatedtab.client.catalog.BackpackCatalogService;
+import dev.otectus.sophisticatedtab.client.catalog.StorageLayout;
+import dev.otectus.sophisticatedtab.client.catalog.StorageLayoutMath;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
-import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 
+/**
+ * Computes Legendary Tabs geometry for {@code BackpackScreen}, sizing from the
+ * currently open backpack screen's wrapper when available before falling back
+ * to the first visible carried backpack.
+ */
 public final class SophisticatedBackpacksSizing {
-    private static final int HEIGHT_WITHOUT_STORAGE_SLOTS = 114;
-    private static final int SLOT_SIZE = 18;
-    private static final int BASE_WIDTH_PADDING = 14;
-    private static final int SCROLLBAR_WIDTH_DELTA = 6;
-    private static final int VANILLA_INVENTORY_WIDTH = 176;
-    private static final int VANILLA_INVENTORY_HEIGHT = 166;
 
     private SophisticatedBackpacksSizing() {}
 
     public static int getWidth(Player player) {
-        return firstVisibleWrapper(player)
-                .map(SophisticatedBackpacksSizing::computeWidth)
-                .orElse(VANILLA_INVENTORY_WIDTH);
+        StorageLayout layout = resolveLayout(player);
+        return StorageLayoutMath.width(layout, viewportHeight());
     }
 
     public static int getHeight(Player player) {
-        return firstVisibleWrapper(player)
-                .map(SophisticatedBackpacksSizing::computeHeight)
-                .orElse(VANILLA_INVENTORY_HEIGHT);
+        StorageLayout layout = resolveLayout(player);
+        return StorageLayoutMath.height(layout, viewportHeight());
     }
 
-    private static java.util.Optional<IBackpackWrapper> firstVisibleWrapper(Player player) {
-        return BackpackTabResolver.visible(player).stream()
-                .findFirst()
-                .map(BackpackDescriptor::wrapper);
-    }
-
-    private static int computeWidth(IBackpackWrapper wrapper) {
-        int totalRows = Math.max(wrapper.getNumberOfSlotRows(), 0);
-        int totalSlots = wrapper.getInventoryHandler().getSlots();
-        int columnsTaken = Math.max(wrapper.getColumnsTaken(), 0);
-
-        int slotsOnLine = (totalSlots + columnsTaken * totalRows) <= 81 ? 9 : 12;
-        int width = slotsOnLine * SLOT_SIZE + BASE_WIDTH_PADDING;
-
-        if (getDisplayableRows(totalRows) < totalRows) {
-            width += SCROLLBAR_WIDTH_DELTA;
+    private static StorageLayout resolveLayout(Player player) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null) {
+            var openLayout = BackpackCatalogService.openBackpackLayout(mc.screen, player);
+            if (openLayout.isPresent()) {
+                return openLayout.get();
+            }
         }
-        return width;
+        return BackpackCatalogService.snapshot(player).primaryLayout();
     }
 
-    private static int computeHeight(IBackpackWrapper wrapper) {
-        int rows = getDisplayableRows(wrapper.getNumberOfSlotRows());
-        return HEIGHT_WITHOUT_STORAGE_SLOTS + rows * SLOT_SIZE;
-    }
-
-    private static int getDisplayableRows(int totalRows) {
-        int safeTotal = Math.max(totalRows, 0);
+    private static int viewportHeight() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getWindow() == null) {
-            return safeTotal;
+            return StorageLayoutMath.VANILLA_INVENTORY_HEIGHT + 200;
         }
-        int viewportRows = Math.max((mc.getWindow().getGuiScaledHeight() - HEIGHT_WITHOUT_STORAGE_SLOTS) / SLOT_SIZE, 0);
-        return Math.min(viewportRows, safeTotal);
+        return mc.getWindow().getGuiScaledHeight();
     }
 }

@@ -1,0 +1,42 @@
+Attribution for assets/sophisticatedtab/textures/gui/backpack_tab.png
+===================================================================
+
+Sophisticated Tab's tab chrome (`assets/sophisticatedtab/textures/gui/backpack_tab.png`,
+52x22, SHA-256 3494dcc06b0a5d7dd70b4de460517ff3e95fce170d9a42ab0d95d2fd29fea8e0)
+is derived pixel-for-pixel from the Inventory tab sprite in Legendary Tabs'
+`assets/legendarytabs/textures/gui/tab_menu_buttons.png`
+(SHA-256 25298395be0932d3c3cd56f784ec61d67c14b91d691d06278990b0ed7798ad28,
+as shipped in Legendary Tabs 1.20.1-1.0.2, CurseForge project 1172469 file
+6079304), with the central 16x16 icon rectangle replaced by the chrome's own
+body-fill colour so a real ItemStack can be drawn on top.
+
+Regenerate with `python .tools/generate_tab_chrome.py --lt-jar <path/to/legendarytabs.jar>`;
+the generator verifies both checksums above.
+
+Legendary Tabs is distributed by Sfiomn under the MIT License. Its licence text
+is reproduced below so the derived asset stays correctly attributed inside the
+distributed jar.
+
+----------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) Sfiomn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
